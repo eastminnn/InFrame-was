@@ -1,0 +1,31 @@
+package com.InFrame.eval;
+
+import com.InFrame.eval.EvalQuerySet.EvalQuery;
+import com.InFrame.eval.EvalReport.QueryResult;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class EvalReportTest {
+
+    @Test
+    @DisplayName("정답이 있는 질문만 평균에 넣고, 맞는 체험이 없는 질문은 오답 노출률로 따로 센다")
+    void render() {
+        List<QueryResult> results = List.of(
+                new QueryResult(new EvalQuery("q1", "direct", "도자기", Map.of("a", 2)), List.of("a", "x"), 100),
+                new QueryResult(new EvalQuery("q2", "direct", "가죽", Map.of("b", 2)), List.of("x", "y"), 200),
+                new QueryResult(new EvalQuery("q3", "none", "스쿠버", Map.of()), List.of("x"), 300));
+
+        String md = EvalReport.render("test", "설정", results, Map.of("a", "도자기 체험"), 5);
+
+        // 전체: Recall (1 + 0) / 2 = 0.5, Precision (0.2 + 0) / 2 = 0.1, Hit 0.5, MRR 0.5, nDCG 0.5
+        assertThat(md).contains("| 0.500 | 0.100 | 0.500 | 0.500 | 0.500 |");
+        assertThat(md).contains("오답 노출률: 1/1");
+        assertThat(md).contains("a 도자기 체험 [2]");
+        assertThat(md).contains("| 200 | 200 | 300 | 300 |"); // 평균, p50, p95, 최대
+    }
+}

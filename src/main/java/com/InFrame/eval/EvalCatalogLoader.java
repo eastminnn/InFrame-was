@@ -17,6 +17,7 @@ import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.annotation.Order;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -37,6 +38,7 @@ import java.util.Map;
 @Slf4j
 @Component
 @Profile("eval")
+@Order(1) // 평가 러너(EvalRunner)보다 먼저 실행
 public class EvalCatalogLoader implements ApplicationRunner {
 
     private static final String CATALOG_PATH = "eval/catalog.json";
@@ -48,6 +50,9 @@ public class EvalCatalogLoader implements ApplicationRunner {
     private final ExperienceIndexer experienceIndexer;
     private final VectorStore vectorStore;
     private final TransactionTemplate transactionTemplate;
+
+    private EvalCatalog catalog;
+    private Map<String, Long> experienceIds;
 
     public EvalCatalogLoader(ObjectMapper objectMapper, UserRepository userRepository,
                              HostRepository hostRepository, ExperienceRepository experienceRepository,
@@ -69,10 +74,10 @@ public class EvalCatalogLoader implements ApplicationRunner {
 
     /** @return 체험 키(e01 등) → MySQL 체험 ID */
     public Map<String, Long> load() throws IOException {
-        EvalCatalog catalog = readCatalog();
+        catalog = readCatalog();
 
         // 1. MySQL: 호스트(사업자 번호)와 체험(호스트 + 제목)이 이미 있으면 그대로 쓴다
-        Map<String, Long> experienceIds = transactionTemplate.execute(status -> saveCatalog(catalog));
+        experienceIds = transactionTemplate.execute(status -> saveCatalog(catalog));
 
         // 2. pgvector: 체험 문서를 모두 지우고 평가 데이터만 다시 넣는다. 평가가 다른 문서의 영향을 받지 않게 하기 위함
         List<Document> documents = transactionTemplate.execute(status ->
@@ -84,6 +89,15 @@ public class EvalCatalogLoader implements ApplicationRunner {
 
         log.info("[EVAL] 평가 데이터 적재 완료: 호스트 {}개, 체험 {}개, 벡터 문서 {}개",
                 catalog.hosts().size(), experienceIds.size(), documents.size());
+        return experienceIds;
+    }
+
+    public EvalCatalog catalog() {
+        return catalog;
+    }
+
+    /** 마지막 load() 결과. 체험 키(e01 등) → MySQL 체험 ID */
+    public Map<String, Long> experienceIds() {
         return experienceIds;
     }
 
