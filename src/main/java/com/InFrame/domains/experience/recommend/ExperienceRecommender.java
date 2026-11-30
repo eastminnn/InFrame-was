@@ -26,6 +26,11 @@ public class ExperienceRecommender {
     public record Recommendation(ExperienceResponseDto experience, double score) {
     }
 
+    // 평가 리포트에 기록할 검색 방식 이름
+    public String retrieverName() {
+        return retriever.getClass().getSimpleName();
+    }
+
     @Transactional(readOnly = true)
     public List<Recommendation> recommend(String query, int topK) {
         // 1. 검색
