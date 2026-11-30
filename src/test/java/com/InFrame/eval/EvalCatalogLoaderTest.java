@@ -51,8 +51,9 @@ class EvalCatalogLoaderTest {
         verify(vectorStore).delete("type == 'experience'");
         verify(vectorStore).add(added.capture());
         assertThat(added.getValue()).hasSize(EXPERIENCES);
+        // 서비스와 같은 형식(ExperienceIndexer)으로 만든 문서: 첫 줄이 체험 제목
         assertThat(added.getValue()).allSatisfy(doc ->
-                assertThat(doc.getText()).contains("체험 제목: ", "가격: "));
+                assertThat(doc.getText()).startsWith(doc.getMetadata().get("title") + "\n"));
     }
 
     private long evalHostCount() {
