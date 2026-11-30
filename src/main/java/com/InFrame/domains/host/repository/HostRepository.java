@@ -12,6 +12,8 @@ import java.util.Optional;
 public interface HostRepository extends JpaRepository<Host, Long> {
     boolean existsByBusinessNumber(String businessNumber);
 
+    Optional<Host> findByBusinessNumber(String businessNumber);
+
     Optional<Host> findByUser(User user);
 
     boolean existsByUser(User user);
