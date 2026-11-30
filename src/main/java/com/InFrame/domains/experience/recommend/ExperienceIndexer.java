@@ -1,7 +1,6 @@
 package com.InFrame.domains.experience.recommend;
 
 import com.InFrame.domains.experience.entity.Experience;
-import com.InFrame.domains.host.entity.Host;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.document.Document;
@@ -52,28 +51,19 @@ public class ExperienceIndexer {
         return new Document(content, metadata);
     }
 
-    // VectorDB에 저장할 텍스트 생성
+    // VectorDB에 저장할 텍스트 생성. 체험 내용만 항목 이름 없이 넣는다
+    // 호스트 정보와 가격, 시간, 인원은 평가에서 순위를 개선하지 못해 뺐다 (docs/eval/02-document-format.md)
     private String buildExperienceContent(Experience e) {
-        Host h = e.getHost();
-
         StringBuilder sb = new StringBuilder();
-
-        if (h != null) {
-            sb.append("호스트 사업장 이름: ").append(h.getBusinessName()).append("\n");
-            if (h.getCategory() != null) sb.append("호스트 카테고리: ").append(h.getCategory().getDescription()).append("\n");
-            if (h.getDescription() != null) sb.append("호스트 소개: ").append(h.getDescription()).append("\n");
-            if (h.getAddressBase() != null) sb.append("위치: ").append(h.getAddressBase()).append("\n");
-        }
-
-        if (e.getTitle() != null) sb.append("체험 제목: ").append(e.getTitle()).append("\n");
-        if (e.getDescription() != null) sb.append("체험 설명: ").append(e.getDescription()).append("\n");
-        if (e.getProfessionalField() != null) sb.append("전문 분야: ").append(e.getProfessionalField().getDescription()).append("\n");
-        if (e.getDetailField() != null) sb.append("세부 분야: ").append(e.getDetailField().getDescription()).append("\n");
-        if (e.getCertifications() != null) sb.append("보유 자격증/인증: ").append(e.getCertifications()).append("\n");
-        sb.append("가격: ").append(e.getPrice()).append("원\n");
-        sb.append("소요 시간: ").append(e.getDurationInHours()).append("시간\n");
-        if (e.getMaxCapacityPerSlot() > 0) sb.append("최대 인원: ").append(e.getMaxCapacityPerSlot()).append("명\n");
-
+        appendLine(sb, e.getTitle());
+        appendLine(sb, e.getDescription());
+        if (e.getProfessionalField() != null) appendLine(sb, e.getProfessionalField().getDescription());
+        if (e.getDetailField() != null) appendLine(sb, e.getDetailField().getDescription());
+        appendLine(sb, e.getCertifications());
         return sb.toString();
+    }
+
+    private void appendLine(StringBuilder sb, String value) {
+        if (value != null && !value.isBlank()) sb.append(value).append("\n");
     }
 }
