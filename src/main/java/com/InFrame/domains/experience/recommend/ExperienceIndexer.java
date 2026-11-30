@@ -1,4 +1,4 @@
-package com.InFrame.domains.experience.service;
+package com.InFrame.domains.experience.recommend;
 
 import com.InFrame.domains.experience.entity.Experience;
 import com.InFrame.domains.host.entity.Host;

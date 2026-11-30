@@ -1,7 +1,7 @@
 package com.InFrame.eval;
 
-import com.InFrame.domains.experience.resdto.ExperienceResponseDto;
-import com.InFrame.domains.experience.service.ExperienceService;
+import com.InFrame.domains.experience.recommend.ExperienceRecommender;
+import com.InFrame.domains.experience.recommend.ExperienceRecommender.Recommendation;
 import com.InFrame.eval.EvalQuerySet.EvalQuery;
 import com.InFrame.eval.EvalReport.QueryResult;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -30,7 +30,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 평가 데이터 적재 후 질문을 실제 추천 메서드로 실행하고 리포트를 남긴 뒤 종료한다.
+ * 평가 데이터 적재 후 질문을 실제 추천 로직(ExperienceRecommender)으로 실행하고 리포트를 남긴 뒤 종료한다.
  * 실행: ./gradlew bootRun --args='--spring.profiles.active=local,eval --app.eval.run=true --app.eval.label=baseline'
  * 리포트: build/eval/{label}-{시각}.md
  */
@@ -46,7 +46,7 @@ public class EvalRunner implements ApplicationRunner {
     private static final String QUERIES_PATH = "eval/queries.json";
 
     private final EvalCatalogLoader loader;
-    private final ExperienceService experienceService;
+    private final ExperienceRecommender recommender;
     private final ObjectMapper objectMapper;
     private final Environment environment;
     private final ConfigurableApplicationContext context;
@@ -64,21 +64,22 @@ public class EvalRunner implements ApplicationRunner {
         List<EvalQuery> queries = readQueries().queries();
 
         // 첫 호출은 커넥션과 HTTP 클라이언트 준비 시간이 섞이므로 측정에서 뺀다
-        experienceService.recommendExperiences("워밍업", K);
+        recommender.recommend("워밍업", K);
 
         List<QueryResult> results = new ArrayList<>();
         for (EvalQuery query : queries) {
             long start = System.nanoTime();
-            List<ExperienceResponseDto> recommended = experienceService.recommendExperiences(query.query(), K);
+            List<Recommendation> recommended = recommender.recommend(query.query(), K);
             long latencyMs = (System.nanoTime() - start) / 1_000_000;
             List<String> ranked = recommended.stream()
-                    .map(dto -> keyById.getOrDefault(dto.experienceId(), "?" + dto.experienceId()))
+                    .map(r -> keyById.getOrDefault(r.experience().experienceId(), "?" + r.experience().experienceId()))
                     .toList();
-            results.add(new QueryResult(query, ranked, latencyMs));
+            List<Double> scores = recommended.stream().map(Recommendation::score).toList();
+            results.add(new QueryResult(query, ranked, scores, latencyMs));
         }
 
         String description = "임베딩 " + environment.getProperty("spring.ai.openai.embedding.options.model", "?")
-                + ", 현재 추천 코드(ExperienceService.recommendExperiences)";
+                + ", 검색 " + recommender.retrieverName();
         String report = EvalReport.render(label, description, results, titles, K);
 
         Files.createDirectories(reportDir);

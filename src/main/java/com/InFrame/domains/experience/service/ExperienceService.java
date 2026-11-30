@@ -4,6 +4,9 @@ import com.InFrame.common.exception.CustomException;
 import com.InFrame.common.exception.error.ErrorCode;
 import com.InFrame.common.service.S3UploadService;
 import com.InFrame.domains.experience.entity.Experience;
+import com.InFrame.domains.experience.recommend.ExperienceIndexer;
+import com.InFrame.domains.experience.recommend.ExperienceRecommender;
+import com.InFrame.domains.experience.recommend.ExperienceRecommender.Recommendation;
 import com.InFrame.domains.experience.repository.ExperienceRepository;
 import com.InFrame.domains.experience.reqdto.ExperienceRequestDto;
 import com.InFrame.domains.experience.resdto.ExperienceDetailResponseDto;
@@ -19,9 +22,6 @@ import com.InFrame.domains.user.entity.Role;
 import com.InFrame.domains.user.entity.User;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.document.Document;
-import org.springframework.ai.vectorstore.SearchRequest;
-import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -39,8 +39,8 @@ public class ExperienceService {
     private final ExperienceRepository experienceRepository;
     private final ReviewRepository reviewRepository;
     private final HostRepository hostRepository;
-    private final VectorStore vectorStore;
     private final ExperienceIndexer experienceIndexer;
+    private final ExperienceRecommender experienceRecommender;
     private final S3UploadService s3UploadService;
     private final ExperienceLikeRepository experienceLikeRepository;
 
@@ -121,53 +121,9 @@ public class ExperienceService {
     }
 
     // AI 기반 체험 추천
-    @Transactional(readOnly = true)
     public List<ExperienceResponseDto> recommendExperiences(String query, int topK) {
-
-        // 1. VectorStore에서 유사한 Document 검색
-        List<Document> documents = vectorStore.similaritySearch(
-                SearchRequest.builder()
-                        .query(query)
-                        .topK(topK)
-                        .filterExpression("type == 'experience'")
-                        .build()
-        );
-
-        if (documents.isEmpty()) {
-            return List.of();
-        }
-
-        // 2. Document 메타데이터에서 experienceId 리스트 추출
-        List<Long> experienceIds = documents.stream()
-                .map(doc -> doc.getMetadata().get("experienceId"))
-                .filter(Objects::nonNull)
-                .map(Object::toString)
-                .map(Long::valueOf)
-                .distinct()
-                .toList();
-
-        if (experienceIds.isEmpty()) {
-            return List.of();
-        }
-
-        // 3. MySQL에서 ID 목록으로 체험 정보 일괄 조회
-        Map<Long, Experience> experienceMap = experienceRepository.findAllByIdWithHost(experienceIds)
-                .stream()
-                .collect(Collectors.toMap(Experience::getId, e -> e));
-
-        // 4. AI가 정렬한 순서를 기준으로 DTO 리스트 생성
-        return documents.stream()
-                .map(doc -> {
-                    Object idMeta = doc.getMetadata().get("experienceId");
-                    if (idMeta == null) return null;
-
-                    Long expId = Long.valueOf(idMeta.toString());
-                    Experience exp = experienceMap.get(expId);
-                    if (exp == null) return null;
-
-                    return ExperienceResponseDto.from(exp, exp.getHost());
-                })
-                .filter(Objects::nonNull)
+        return experienceRecommender.recommend(query, topK).stream()
+                .map(Recommendation::experience)
                 .toList();
     }
 

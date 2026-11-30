@@ -4,6 +4,7 @@ import com.InFrame.eval.EvalQuerySet.EvalQuery;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,8 +14,11 @@ import java.util.stream.Collectors;
 // 평가 결과를 Markdown 리포트로 만든다
 public final class EvalReport {
 
-    /** @param ranked 검색 결과 체험 키(1위부터) */
-    public record QueryResult(EvalQuery query, List<String> ranked, long latencyMs) {
+    /**
+     * @param ranked 검색 결과 체험 키(1위부터)
+     * @param scores ranked 와 같은 순서의 검색 점수
+     */
+    public record QueryResult(EvalQuery query, List<String> ranked, List<Double> scores, long latencyMs) {
     }
 
     private static final Map<String, String> TYPE_NAMES = new LinkedHashMap<>();
@@ -75,7 +79,7 @@ public final class EvalReport {
                 .append(" | ").append(EvalMetrics.percentile(latencies, 95))
                 .append(" | ").append(latencies.stream().mapToLong(Long::longValue).max().orElse(0)).append(" |\n\n");
 
-        md.append("## 질문별 결과\n\n[2], [1]은 정답 점수, 표시가 없으면 정답이 아님\n\n");
+        md.append("## 질문별 결과\n\n괄호 안은 검색 점수(벡터 검색은 코사인 유사도). [2], [1]은 정답 점수, 표시가 없으면 정답이 아님\n\n");
         md.append("| id | 종류 | 질문 | 상위 ").append(k).append("개 | Recall | RR | nDCG |\n|---|---|---|---|---|---|---|\n");
         for (QueryResult r : results) {
             EvalQuery q = r.query();
@@ -104,10 +108,14 @@ public final class EvalReport {
         if (r.ranked().isEmpty()) {
             return "(없음)";
         }
-        return r.ranked().stream().limit(k).map(key -> {
+        List<String> lines = new ArrayList<>();
+        for (int i = 0; i < Math.min(k, r.ranked().size()); i++) {
+            String key = r.ranked().get(i);
             Integer grade = r.query().relevant().get(key);
-            return key + " " + titles.getOrDefault(key, "") + (grade == null ? "" : " [" + grade + "]");
-        }).collect(Collectors.joining("<br>"));
+            lines.add(key + " " + titles.getOrDefault(key, "") + " (" + fmt(r.scores().get(i)) + ")"
+                    + (grade == null ? "" : " [" + grade + "]"));
+        }
+        return String.join("<br>", lines);
     }
 
     private static double avg(List<QueryResult> results, ToDoubleFunction<QueryResult> metric) {
