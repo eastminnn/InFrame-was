@@ -2,7 +2,7 @@ package com.InFrame.eval;
 
 import com.InFrame.domains.experience.entity.Experience;
 import com.InFrame.domains.experience.repository.ExperienceRepository;
-import com.InFrame.domains.experience.service.ExperienceIndexer;
+import com.InFrame.domains.experience.recommend.ExperienceIndexer;
 import com.InFrame.domains.host.entity.Host;
 import com.InFrame.domains.host.repository.HostRepository;
 import com.InFrame.domains.user.entity.Role;
