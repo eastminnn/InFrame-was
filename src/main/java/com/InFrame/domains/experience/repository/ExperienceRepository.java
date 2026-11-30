@@ -12,8 +12,11 @@ import java.util.List;
 import java.util.Optional;
 
 public interface ExperienceRepository extends JpaRepository<Experience, Long> {
+
     // 호스트가 등록한 모든 체험 찾기
     List<Experience> findAllByHost(Host host);
+
+    Optional<Experience> findByHostAndTitle(Host host, String title);
 
     @Query("SELECT e FROM Experience e LEFT JOIN FETCH e.imageUrls WHERE e.host.id = :hostId")
     List<Experience> findAllByHostIdWithImages(@Param("hostId") Long hostId);
