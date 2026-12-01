@@ -4,12 +4,15 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.ai.vectorstore.filter.Filter;
+import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
+import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder.Op;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.Objects;
 
-// pgvector 코사인 유사도 검색
+// pgvector 코사인 유사도 검색. 가격, 시간, 인원 조건은 메타데이터 필터로 건다
 @Component
 @RequiredArgsConstructor
 public class VectorExperienceRetriever implements ExperienceRetriever {
@@ -17,12 +20,12 @@ public class VectorExperienceRetriever implements ExperienceRetriever {
     private final VectorStore vectorStore;
 
     @Override
-    public List<Retrieved> retrieve(String query, int topK) {
+    public List<Retrieved> retrieve(ParsedQuery query, int topK) {
         List<Document> documents = vectorStore.similaritySearch(
                 SearchRequest.builder()
-                        .query(query)
+                        .query(query.searchText())
                         .topK(topK)
-                        .filterExpression("type == 'experience'")
+                        .filterExpression(filter(query.conditions()))
                         .build()
         );
 
@@ -36,5 +39,16 @@ public class VectorExperienceRetriever implements ExperienceRetriever {
                 })
                 .filter(Objects::nonNull)
                 .toList();
+    }
+
+    static Filter.Expression filter(SearchConditions c) {
+        FilterExpressionBuilder b = new FilterExpressionBuilder();
+        Op op = b.eq("type", "experience");
+        if (c.minPrice() != null) op = b.and(op, b.gte("price", c.minPrice()));
+        if (c.maxPrice() != null) op = b.and(op, b.lte("price", c.maxPrice()));
+        if (c.minDuration() != null) op = b.and(op, b.gte("durationInHours", c.minDuration()));
+        if (c.maxDuration() != null) op = b.and(op, b.lte("durationInHours", c.maxDuration()));
+        if (c.minCapacity() != null) op = b.and(op, b.gte("maxCapacityPerSlot", c.minCapacity()));
+        return op.build();
     }
 }
