@@ -42,6 +42,7 @@ class ExperienceIndexerTest {
                 .containsEntry("experienceId", 10L)
                 .containsEntry("hostId", 1L)
                 .containsEntry("type", "experience")
+                .containsEntry("formatVersion", ExperienceIndexer.FORMAT_VERSION)
                 .containsEntry("price", 45000)
                 .containsEntry("durationInHours", 2)
                 .containsEntry("maxCapacityPerSlot", 6);
