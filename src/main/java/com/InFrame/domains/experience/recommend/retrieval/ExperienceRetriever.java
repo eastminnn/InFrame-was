@@ -1,4 +1,6 @@
-package com.InFrame.domains.experience.recommend;
+package com.InFrame.domains.experience.recommend.retrieval;
+
+import com.InFrame.domains.experience.recommend.query.ParsedQuery;
 
 import java.util.List;
 

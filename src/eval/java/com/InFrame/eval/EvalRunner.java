@@ -31,7 +31,7 @@ import java.util.Map;
 
 /**
  * 평가 데이터 적재 후 질문을 실제 추천 로직(ExperienceRecommender)으로 실행하고 리포트를 남긴 뒤 종료한다.
- * 실행: ./gradlew bootRun --args='--spring.profiles.active=local,eval --app.eval.run=true --app.eval.label=baseline'
+ * 실행: ./gradlew evalRun -Plabel=baseline
  * 리포트: build/eval/{label}-{시각}.md
  */
 @Slf4j

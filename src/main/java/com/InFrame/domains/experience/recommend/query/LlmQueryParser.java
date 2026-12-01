@@ -1,4 +1,4 @@
-package com.InFrame.domains.experience.recommend;
+package com.InFrame.domains.experience.recommend.query;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;

@@ -14,6 +14,25 @@ java {
 	}
 }
 
+// 검색 평가 코드와 데이터(src/eval). 운영 jar에는 들어가지 않는다
+sourceSets {
+	eval {
+		compileClasspath += sourceSets.main.output
+		runtimeClasspath += sourceSets.main.output
+	}
+	test {
+		compileClasspath += sourceSets.eval.output
+		runtimeClasspath += sourceSets.eval.output
+	}
+}
+
+configurations {
+	evalImplementation.extendsFrom implementation
+	evalRuntimeOnly.extendsFrom runtimeOnly
+	evalCompileOnly.extendsFrom compileOnly
+	evalAnnotationProcessor.extendsFrom annotationProcessor
+}
+
 repositories {
 	mavenCentral()
 }
@@ -73,4 +92,18 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+}
+
+// 검색 평가 실행. 예: ./gradlew evalRun -Plabel=baseline -PevalArgs="--app.recommend.query-parser=llm"
+// 리포트는 build/eval/{label}-{시각}.md 에 남는다. OPENAI_API_KEY 환경 변수가 필요하다
+tasks.register('evalRun', org.springframework.boot.gradle.tasks.run.BootRun) {
+	group = 'verification'
+	description = 'RAG 검색 평가를 실행하고 리포트를 남긴다'
+	classpath = sourceSets.eval.runtimeClasspath
+	mainClass = 'com.InFrame.InFrameWasApplication'
+	args = [
+			'--spring.profiles.active=local,eval',
+			'--app.eval.run=true',
+			"--app.eval.label=${project.findProperty('label') ?: 'baseline'}"
+	] + (project.findProperty('evalArgs')?.toString()?.tokenize(' ') ?: [])
 }

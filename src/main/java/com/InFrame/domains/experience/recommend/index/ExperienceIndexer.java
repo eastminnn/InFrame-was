@@ -1,4 +1,4 @@
-package com.InFrame.domains.experience.recommend;
+package com.InFrame.domains.experience.recommend.index;
 
 import com.InFrame.domains.experience.entity.Experience;
 import lombok.RequiredArgsConstructor;
