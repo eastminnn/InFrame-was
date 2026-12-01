@@ -15,7 +15,7 @@ import static org.mockito.Mockito.mock;
 
 class ExperienceIndexerTest {
 
-    private final ExperienceIndexer indexer = new ExperienceIndexer(mock(VectorStore.class));
+    private final ExperienceIndexer indexer = new ExperienceIndexer(mock(VectorStore.class), mock(ExperienceKeywordIndex.class));
 
     @Test
     @DisplayName("문서 내용에는 체험 내용만 들어가고, 가격, 시간, 인원은 필터용 메타데이터로 들어간다")
