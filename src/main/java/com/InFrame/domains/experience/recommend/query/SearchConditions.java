@@ -1,4 +1,4 @@
-package com.InFrame.domains.experience.recommend;
+package com.InFrame.domains.experience.recommend.query;
 
 import java.util.ArrayList;
 import java.util.List;

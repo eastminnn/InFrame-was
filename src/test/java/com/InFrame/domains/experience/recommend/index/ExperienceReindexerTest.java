@@ -1,7 +1,7 @@
-package com.InFrame.domains.experience.recommend;
+package com.InFrame.domains.experience.recommend.index;
 
-import com.InFrame.domains.experience.recommend.ExperienceReindexer.IndexedDocument;
-import com.InFrame.domains.experience.recommend.ExperienceReindexer.Plan;
+import com.InFrame.domains.experience.recommend.index.ExperienceReindexer.IndexedDocument;
+import com.InFrame.domains.experience.recommend.index.ExperienceReindexer.Plan;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 

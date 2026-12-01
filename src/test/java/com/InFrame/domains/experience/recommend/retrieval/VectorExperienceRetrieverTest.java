@@ -1,5 +1,6 @@
-package com.InFrame.domains.experience.recommend;
+package com.InFrame.domains.experience.recommend.retrieval;
 
+import com.InFrame.domains.experience.recommend.query.SearchConditions;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.vectorstore.filter.FilterExpressionTextParser;

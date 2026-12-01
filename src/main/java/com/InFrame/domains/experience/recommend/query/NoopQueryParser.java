@@ -1,4 +1,4 @@
-package com.InFrame.domains.experience.recommend;
+package com.InFrame.domains.experience.recommend.query;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;

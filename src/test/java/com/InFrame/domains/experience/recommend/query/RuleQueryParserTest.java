@@ -1,4 +1,4 @@
-package com.InFrame.domains.experience.recommend;
+package com.InFrame.domains.experience.recommend.query;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;

@@ -1,12 +1,14 @@
-package com.InFrame.domains.experience.recommend;
+package com.InFrame.domains.experience.recommend.retrieval;
 
+import com.InFrame.domains.experience.recommend.query.ParsedQuery;
+import com.InFrame.domains.experience.recommend.query.SearchConditions;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.ai.vectorstore.filter.Filter;
-import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
 import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder.Op;
+import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
 import org.springframework.stereotype.Component;
 
 import java.util.List;

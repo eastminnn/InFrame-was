@@ -1,4 +1,4 @@
-package com.InFrame.domains.experience.recommend;
+package com.InFrame.domains.experience.recommend.query;
 
 /**
  * @param searchText 벡터 검색에 쓸 글. 조건 표현을 뺀 나머지

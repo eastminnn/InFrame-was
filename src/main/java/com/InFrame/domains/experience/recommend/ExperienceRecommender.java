@@ -1,7 +1,10 @@
 package com.InFrame.domains.experience.recommend;
 
 import com.InFrame.domains.experience.entity.Experience;
-import com.InFrame.domains.experience.recommend.ExperienceRetriever.Retrieved;
+import com.InFrame.domains.experience.recommend.query.ParsedQuery;
+import com.InFrame.domains.experience.recommend.query.QueryParser;
+import com.InFrame.domains.experience.recommend.retrieval.ExperienceRetriever;
+import com.InFrame.domains.experience.recommend.retrieval.ExperienceRetriever.Retrieved;
 import com.InFrame.domains.experience.repository.ExperienceRepository;
 import com.InFrame.domains.experience.resdto.ExperienceResponseDto;
 import lombok.RequiredArgsConstructor;
