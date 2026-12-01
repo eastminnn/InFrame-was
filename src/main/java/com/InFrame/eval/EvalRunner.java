@@ -69,13 +69,14 @@ public class EvalRunner implements ApplicationRunner {
         List<QueryResult> results = new ArrayList<>();
         for (EvalQuery query : queries) {
             long start = System.nanoTime();
-            List<Recommendation> recommended = recommender.recommend(query.query(), K);
+            ExperienceRecommender.Result result = recommender.recommendWithDetail(query.query(), K);
             long latencyMs = (System.nanoTime() - start) / 1_000_000;
+            List<Recommendation> recommended = result.recommendations();
             List<String> ranked = recommended.stream()
                     .map(r -> keyById.getOrDefault(r.experience().experienceId(), "?" + r.experience().experienceId()))
                     .toList();
             List<Double> scores = recommended.stream().map(Recommendation::score).toList();
-            results.add(new QueryResult(query, ranked, scores, latencyMs));
+            results.add(new QueryResult(query, ranked, scores, latencyMs, result.parsed().describe()));
         }
 
         String description = "임베딩 " + environment.getProperty("spring.ai.openai.embedding.options.model", "?")

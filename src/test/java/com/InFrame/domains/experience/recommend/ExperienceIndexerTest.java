@@ -18,7 +18,7 @@ class ExperienceIndexerTest {
     private final ExperienceIndexer indexer = new ExperienceIndexer(mock(VectorStore.class));
 
     @Test
-    @DisplayName("문서 내용에는 체험 내용만 들어가고, 호스트 정보와 가격, 시간, 인원은 빠진다")
+    @DisplayName("문서 내용에는 체험 내용만 들어가고, 가격, 시간, 인원은 필터용 메타데이터로 들어간다")
     void contentHasExperienceOnly() {
         Host host = Host.builder().businessName("하양 흙가마 도예공방").description("30년 경력 도예 명인의 공방")
                 .addressBase("경북 경산시 하양읍").build();
@@ -41,6 +41,9 @@ class ExperienceIndexerTest {
         assertThat(document.getMetadata())
                 .containsEntry("experienceId", 10L)
                 .containsEntry("hostId", 1L)
-                .containsEntry("type", "experience");
+                .containsEntry("type", "experience")
+                .containsEntry("price", 45000)
+                .containsEntry("durationInHours", 2)
+                .containsEntry("maxCapacityPerSlot", 6);
     }
 }

@@ -39,6 +39,9 @@ public class ExperienceIndexer {
         metadata.put("hostId", experience.getHost().getId());
         metadata.put("type", "experience");
         metadata.put("title", experience.getTitle());
+        metadata.put("price", experience.getPrice());
+        metadata.put("durationInHours", experience.getDurationInHours());
+        metadata.put("maxCapacityPerSlot", experience.getMaxCapacityPerSlot());
 
         if (experience.getProfessionalField() != null) {
             metadata.put("professionalField", experience.getProfessionalField().name());

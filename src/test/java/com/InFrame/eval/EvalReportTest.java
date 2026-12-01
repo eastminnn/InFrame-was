@@ -16,9 +16,9 @@ class EvalReportTest {
     @DisplayName("정답이 있는 질문만 평균에 넣고, 맞는 체험이 없는 질문은 오답 노출률로 따로 센다")
     void render() {
         List<QueryResult> results = List.of(
-                new QueryResult(new EvalQuery("q1", "direct", "도자기", Map.of("a", 2)), List.of("a", "x"), List.of(0.9, 0.5), 100),
-                new QueryResult(new EvalQuery("q2", "direct", "가죽", Map.of("b", 2)), List.of("x", "y"), List.of(0.4, 0.3), 200),
-                new QueryResult(new EvalQuery("q3", "none", "스쿠버", Map.of()), List.of("x"), List.of(0.2), 300));
+                new QueryResult(new EvalQuery("q1", "direct", "도자기", Map.of("a", 2)), List.of("a", "x"), List.of(0.9, 0.5), 100, "조건 없음"),
+                new QueryResult(new EvalQuery("q2", "direct", "가죽", Map.of("b", 2)), List.of("x", "y"), List.of(0.4, 0.3), 200, "조건 없음"),
+                new QueryResult(new EvalQuery("q3", "none", "스쿠버", Map.of()), List.of("x"), List.of(0.2), 300, "조건 없음"));
 
         String md = EvalReport.render("test", "설정", results, Map.of("a", "도자기 체험"), 5);
 

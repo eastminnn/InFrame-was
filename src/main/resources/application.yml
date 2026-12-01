@@ -95,6 +95,10 @@ app:
   db:
     # 행 락 대기 상한(초). MySQL 기본값 50초 동안 커넥션을 붙잡지 않도록 줄인다
     lock-wait-timeout-seconds: 3
+  recommend:
+    # 질문에서 가격, 시간, 인원 조건을 뽑는 방법: none(뽑지 않음), rule(정규식), llm(LLM 호출)
+    query-parser: rule
+    llm-model: gpt-4.1-mini
 
 api:
   public-data:
