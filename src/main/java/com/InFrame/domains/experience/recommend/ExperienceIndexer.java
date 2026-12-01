@@ -16,6 +16,10 @@ import java.util.Map;
 @Component
 @RequiredArgsConstructor
 public class ExperienceIndexer {
+
+    // 문서 내용이나 메타데이터 형식을 바꾸면 올린다. 버전이 다른 문서는 서버 시작 시 다시 인덱싱된다 (ExperienceReindexer)
+    public static final int FORMAT_VERSION = 2;
+
     private final VectorStore vectorStore;
 
     // 체험 정보를 VectorDB에 인덱싱
@@ -38,6 +42,7 @@ public class ExperienceIndexer {
         metadata.put("experienceId", experience.getId());
         metadata.put("hostId", experience.getHost().getId());
         metadata.put("type", "experience");
+        metadata.put("formatVersion", FORMAT_VERSION);
         metadata.put("title", experience.getTitle());
         metadata.put("price", experience.getPrice());
         metadata.put("durationInHours", experience.getDurationInHours());

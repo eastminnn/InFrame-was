@@ -33,6 +33,9 @@ public interface ExperienceRepository extends JpaRepository<Experience, Long> {
             "WHERE e.host IN :hosts")
     List<Experience> findAllByHostInWithImages(@Param("hosts") List<Host> hosts);
 
+    @Query("SELECT e.id FROM Experience e")
+    List<Long> findAllIds();
+
     @Query("SELECT e FROM Experience e JOIN FETCH e.host WHERE e.id IN :ids")
     List<Experience> findAllByIdWithHost(@Param("ids") List<Long> ids);
 
