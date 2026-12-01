@@ -2,6 +2,7 @@ package com.InFrame.eval;
 
 import com.InFrame.domains.experience.entity.Experience;
 import com.InFrame.domains.experience.recommend.index.ExperienceIndexer;
+import com.InFrame.domains.experience.recommend.index.ExperienceKeywordIndex;
 import com.InFrame.domains.experience.repository.ExperienceRepository;
 import com.InFrame.domains.host.entity.Host;
 import com.InFrame.domains.host.repository.HostRepository;
@@ -49,6 +50,7 @@ public class EvalCatalogLoader implements ApplicationRunner {
     private final ExperienceRepository experienceRepository;
     private final ExperienceIndexer experienceIndexer;
     private final VectorStore vectorStore;
+    private final ExperienceKeywordIndex keywordIndex;
     private final TransactionTemplate transactionTemplate;
 
     private EvalCatalog catalog;
@@ -57,13 +59,14 @@ public class EvalCatalogLoader implements ApplicationRunner {
     public EvalCatalogLoader(ObjectMapper objectMapper, UserRepository userRepository,
                              HostRepository hostRepository, ExperienceRepository experienceRepository,
                              ExperienceIndexer experienceIndexer, VectorStore vectorStore,
-                             PlatformTransactionManager transactionManager) {
+                             ExperienceKeywordIndex keywordIndex, PlatformTransactionManager transactionManager) {
         this.objectMapper = objectMapper;
         this.userRepository = userRepository;
         this.hostRepository = hostRepository;
         this.experienceRepository = experienceRepository;
         this.experienceIndexer = experienceIndexer;
         this.vectorStore = vectorStore;
+        this.keywordIndex = keywordIndex;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
 
@@ -79,16 +82,16 @@ public class EvalCatalogLoader implements ApplicationRunner {
         // 1. MySQL: 호스트(사업자 번호)와 체험(호스트 + 제목)이 이미 있으면 그대로 쓴다
         experienceIds = transactionTemplate.execute(status -> saveCatalog(catalog));
 
-        // 2. pgvector: 체험 문서를 모두 지우고 평가 데이터만 다시 넣는다. 평가가 다른 문서의 영향을 받지 않게 하기 위함
-        List<Document> documents = transactionTemplate.execute(status ->
-                experienceRepository.findAllByIdWithHost(new ArrayList<>(experienceIds.values())).stream()
-                        .map(experienceIndexer::toDocument)
-                        .toList());
+        // 2. pgvector와 키워드 색인: 평가 데이터만 다시 넣는다. 평가가 다른 체험의 영향을 받지 않게 하기 위함
+        List<Experience> experiences = transactionTemplate.execute(status ->
+                experienceRepository.findAllByIdWithHost(new ArrayList<>(experienceIds.values())));
+        List<Document> documents = experiences.stream().map(experienceIndexer::toDocument).toList();
         vectorStore.delete("type == 'experience'");
         vectorStore.add(documents);
+        keywordIndex.rebuild(experiences);
 
-        log.info("[EVAL] 평가 데이터 적재 완료: 호스트 {}개, 체험 {}개, 벡터 문서 {}개",
-                catalog.hosts().size(), experienceIds.size(), documents.size());
+        log.info("[EVAL] 평가 데이터 적재 완료: 호스트 {}개, 체험 {}개, 벡터 문서 {}개, 키워드 색인 {}개",
+                catalog.hosts().size(), experienceIds.size(), documents.size(), experiences.size());
         return experienceIds;
     }
 

@@ -11,7 +11,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-// 체험을 VectorDB 문서로 만들어 저장한다. 서비스와 평가 데이터 적재가 같은 문서 형식을 쓰도록 분리
+// 체험을 VectorDB 문서와 키워드 색인에 저장한다. 서비스와 평가 데이터 적재가 같은 문서 형식을 쓰도록 분리
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -21,21 +21,27 @@ public class ExperienceIndexer {
     public static final int FORMAT_VERSION = 2;
 
     private final VectorStore vectorStore;
+    private final ExperienceKeywordIndex keywordIndex;
 
-    // 체험 정보를 VectorDB에 인덱싱
+    // 체험 정보를 VectorDB와 키워드 색인에 인덱싱
+    // 실패해도 체험 생성 트랜잭션은 롤백시키지 않는다. 빠진 벡터 문서는 서버 시작 시 채워진다 (ExperienceReindexer)
     public void index(Experience experience) {
         try {
             vectorStore.add(List.of(toDocument(experience)));
             log.info("Indexed experience {} into VectorStore", experience.getId());
         } catch (Exception e) {
-            // 인덱싱 작업이 실패하더라도, 체험 생성 트랜잭션은 롤백시키지 않음
             log.error("Failed to index experience {} into VectorStore", experience.getId(), e);
+        }
+        try {
+            keywordIndex.index(experience);
+        } catch (Exception e) {
+            log.error("Failed to index experience {} into keyword index", experience.getId(), e);
         }
     }
 
     public Document toDocument(Experience experience) {
         // 1. AI가 이해할 수 있도록 엔티티 정보를 텍스트로 변환
-        String content = buildExperienceContent(experience);
+        String content = content(experience);
 
         // 2. 메타데이터 설정 (필터링 및 식별용)
         Map<String, Object> metadata = new HashMap<>();
@@ -59,9 +65,9 @@ public class ExperienceIndexer {
         return new Document(content, metadata);
     }
 
-    // VectorDB에 저장할 텍스트 생성. 체험 내용만 항목 이름 없이 넣는다
+    // 검색할 텍스트. 체험 내용만 항목 이름 없이 넣는다 (벡터 문서와 키워드 색인이 같이 쓴다)
     // 호스트 정보와 가격, 시간, 인원은 평가에서 순위를 개선하지 못해 뺐다 (docs/eval/02-document-format.md)
-    private String buildExperienceContent(Experience e) {
+    public static String content(Experience e) {
         StringBuilder sb = new StringBuilder();
         appendLine(sb, e.getTitle());
         appendLine(sb, e.getDescription());
@@ -71,7 +77,7 @@ public class ExperienceIndexer {
         return sb.toString();
     }
 
-    private void appendLine(StringBuilder sb, String value) {
+    private static void appendLine(StringBuilder sb, String value) {
         if (value != null && !value.isBlank()) sb.append(value).append("\n");
     }
 }

@@ -81,6 +81,10 @@ dependencies {
 	// PgVector (수동 구성용)
 	implementation 'org.springframework.ai:spring-ai-pgvector-store:1.0.3'
 
+	// 키워드 검색: Lucene BM25 + 한국어 형태소 분석기(Nori). Java 17 이라 9.x
+	implementation 'org.apache.lucene:lucene-core:9.12.3'
+	implementation 'org.apache.lucene:lucene-analysis-nori:9.12.3'
+
 	// PostgreSQL 드라이버 (pgvector 용)
 	runtimeOnly 'org.postgresql:postgresql:42.7.5'
 
