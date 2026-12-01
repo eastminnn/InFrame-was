@@ -17,8 +17,9 @@ public final class EvalReport {
     /**
      * @param ranked 검색 결과 체험 키(1위부터)
      * @param scores ranked 와 같은 순서의 검색 점수
+     * @param parsed 질문에서 뽑은 검색어와 조건
      */
-    public record QueryResult(EvalQuery query, List<String> ranked, List<Double> scores, long latencyMs) {
+    public record QueryResult(EvalQuery query, List<String> ranked, List<Double> scores, long latencyMs, String parsed) {
     }
 
     private static final Map<String, String> TYPE_NAMES = new LinkedHashMap<>();
@@ -73,18 +74,19 @@ public final class EvalReport {
         md.append("\n");
 
         List<Long> latencies = results.stream().map(QueryResult::latencyMs).toList();
-        md.append("## 응답 시간 (ms, 임베딩 API 호출 포함)\n\n| 평균 | p50 | p95 | 최대 |\n|---|---|---|---|\n");
+        md.append("## 응답 시간 (ms, 조건 추출과 임베딩 API 호출 포함)\n\n| 평균 | p50 | p95 | 최대 |\n|---|---|---|---|\n");
         md.append("| ").append(Math.round(latencies.stream().mapToLong(Long::longValue).average().orElse(0)))
                 .append(" | ").append(EvalMetrics.percentile(latencies, 50))
                 .append(" | ").append(EvalMetrics.percentile(latencies, 95))
                 .append(" | ").append(latencies.stream().mapToLong(Long::longValue).max().orElse(0)).append(" |\n\n");
 
         md.append("## 질문별 결과\n\n괄호 안은 검색 점수(벡터 검색은 코사인 유사도). [2], [1]은 정답 점수, 표시가 없으면 정답이 아님\n\n");
-        md.append("| id | 종류 | 질문 | 상위 ").append(k).append("개 | Recall | RR | nDCG |\n|---|---|---|---|---|---|---|\n");
+        md.append("| id | 종류 | 질문 | 추출한 검색어와 조건 | 상위 ").append(k).append("개 | Recall | RR | nDCG |\n|---|---|---|---|---|---|---|---|\n");
         for (QueryResult r : results) {
             EvalQuery q = r.query();
             md.append("| ").append(q.id()).append(" | ").append(TYPE_NAMES.getOrDefault(q.type(), q.type()))
-                    .append(" | ").append(q.query()).append(" | ").append(formatRanked(r, titles, k));
+                    .append(" | ").append(q.query()).append(" | ").append(r.parsed())
+                    .append(" | ").append(formatRanked(r, titles, k));
             if (q.hasAnswer()) {
                 md.append(" | ").append(fmt(EvalMetrics.recall(r.ranked(), q.relevant(), k)))
                         .append(" | ").append(fmt(EvalMetrics.reciprocalRank(r.ranked(), q.relevant(), k)))
