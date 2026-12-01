@@ -98,6 +98,8 @@ app:
   recommend:
     # 질문에서 가격, 시간, 인원 조건을 뽑는 방법: none(뽑지 않음), rule(정규식), llm(LLM 호출)
     query-parser: rule
+    # 검색 방식: vector(벡터), keyword(Lucene BM25), hybrid(둘을 RRF로 합침)
+    retriever: hybrid
     llm-model: gpt-4.1-mini
     # 서버 시작 시 형식이 바뀌었거나 빠진 체험 문서를 다시 인덱싱
     reindex-on-startup: true
