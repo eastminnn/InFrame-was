@@ -4,6 +4,7 @@ import com.InFrame.domains.experience.controller.api.ExperienceApi;
 import com.InFrame.domains.experience.reqdto.ExperienceRequestDto;
 import com.InFrame.domains.experience.resdto.ExperienceDetailResponseDto;
 import com.InFrame.domains.experience.resdto.ExperienceImagesResponseDto;
+import com.InFrame.domains.experience.resdto.ExperienceRecommendResponseDto;
 import com.InFrame.domains.experience.resdto.ExperienceResponseDto;
 import com.InFrame.domains.experience.resdto.ExperienceSummaryResponseDto;
 import com.InFrame.domains.experience.service.ExperienceService;
@@ -79,7 +80,7 @@ public class ExperienceController implements ExperienceApi {
             @RequestParam("query") String query,
             @RequestParam(value = "topK", defaultValue = "5") int topK
     ) {
-        List<ExperienceResponseDto> recommendations = experienceService.recommendExperiences(query, topK);
+        List<ExperienceRecommendResponseDto> recommendations = experienceService.recommendExperiences(query, topK);
         return ResponseEntity.ok(recommendations);
     }
 

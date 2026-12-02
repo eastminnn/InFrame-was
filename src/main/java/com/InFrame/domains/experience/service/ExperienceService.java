@@ -4,13 +4,13 @@ import com.InFrame.common.exception.CustomException;
 import com.InFrame.common.exception.error.ErrorCode;
 import com.InFrame.common.service.S3UploadService;
 import com.InFrame.domains.experience.entity.Experience;
-import com.InFrame.domains.experience.recommend.ExperienceRecommender.Recommendation;
 import com.InFrame.domains.experience.recommend.ExperienceRecommender;
 import com.InFrame.domains.experience.recommend.index.ExperienceIndexer;
 import com.InFrame.domains.experience.repository.ExperienceRepository;
 import com.InFrame.domains.experience.reqdto.ExperienceRequestDto;
 import com.InFrame.domains.experience.resdto.ExperienceDetailResponseDto;
 import com.InFrame.domains.experience.resdto.ExperienceImagesResponseDto;
+import com.InFrame.domains.experience.resdto.ExperienceRecommendResponseDto;
 import com.InFrame.domains.experience.resdto.ExperienceResponseDto;
 import com.InFrame.domains.experience.resdto.ExperienceSummaryResponseDto;
 import com.InFrame.domains.host.entity.Host;
@@ -121,9 +121,9 @@ public class ExperienceService {
     }
 
     // AI 기반 체험 추천
-    public List<ExperienceResponseDto> recommendExperiences(String query, int topK) {
+    public List<ExperienceRecommendResponseDto> recommendExperiences(String query, int topK) {
         return experienceRecommender.recommend(query, topK).stream()
-                .map(Recommendation::experience)
+                .map(r -> new ExperienceRecommendResponseDto(r.experience(), r.reason()))
                 .toList();
     }
 
