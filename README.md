@@ -1,86 +1,109 @@
-# in경산: 사람 중심 로컬 체험 예약 서비스
+# 사람 중심 로컬 체험 예약 서비스, in경산
 
-경산의 장인, 청년 사업가, 골목 상인, 예술가가 여는 체험을 찾고 예약하는 서비스입니다. 3인 팀 프로젝트(백엔드 담당)로 만든 뒤, 혼자 백엔드를 다시 손봤습니다. 이 README는 그 리팩토링 내용을 정리한 것이고, 원래 서비스 소개는 [맨 아래](#원래-팀-프로젝트-소개)에 있습니다.
+<img width="100%" alt="in경산 메인 화면" src="https://github.com/user-attachments/assets/b766971e-0ec1-44c9-944a-1b5d1cd95463" />
 
-## 핵심 결과
+경산의 장인, 청년 사업가, 골목 상인, 예술가가 여는 체험을 찾고 예약하는 서비스입니다. 3인 팀 프로젝트(백엔드 1, 프론트엔드 2)에서 백엔드를 맡았고, 이후 백엔드를 혼자 리팩토링했습니다. AI 추천은 평가 체계를 세워 검색 품질을 개선했고, 예약과 좋아요는 동시성 문제를 고쳤습니다.
 
-| 영역 | 문제 | 결과 |
+## 리팩토링 결과
+
+| 주제 | 무엇을 했나 | 결과 |
 |---|---|---|
-| AI 추천 | 평가 없이 만든 벡터 검색만 있었음 | 평가셋을 만들고 단계별로 개선. nDCG@5 **0.443 → 0.794** |
-| | 맞는 체험이 없는 질문에도 항상 5개 추천 | 오답 노출 **3/3 → 0/3** |
-| | 추천 이유 없음 | 근거 기반 추천 이유 생성, 사람 검토 기준 근거 일치 **92.2%** |
-| 예약 | 같은 시간대 동시 예약이 모두 저장됨 | 100명 동시 예약 시 중복 **9건 → 0건** |
-| 좋아요 | 동시 클릭 시 중복 저장, 취소 시 500 | 중복 **10개 → 최대 1개**, 500 **9건 → 0건** |
+| [AI 추천 검색](#1-ai-추천-검색) | 평가셋을 만들고 검색 단계를 하나씩 개선 | nDCG@5 **0.443 → 0.794** |
+| | 맞는 체험이 없는 질문 걸러내기 | 오답 노출 **3/3 → 0/3** |
+| | 근거 기반 추천 이유 생성과 검증 | 근거 일치 **92.2%** (사람 검토) |
+| [중복 예약](#같은-시간대-중복-예약) | 체험 행 비관적 락, 락 대기 상한 | 100명 동시 예약 중복 **9건 → 0건** |
+| [좋아요 동시 클릭](#좋아요-동시-클릭) | 유니크 제약, 데드락 원인 분석과 재시도 | 500 응답 **9건 → 0건** |
+| [그 밖의 수정](#3-그-밖의-수정) | 권한 상승, 토큰 노출, 잘못된 500 응답 등 | PR 6개 |
 
-## 1. AI 추천 개선
+## 1. AI 추천 검색
 
-사용자가 "부모님 모시고 같이 할 수 있는거"처럼 문장으로 물으면 체험을 추천하는 기능입니다. 원래는 체험 정보를 임베딩해 pgvector에서 가까운 5개를 돌려주는 것이 전부였고, 잘 되는지 확인한 근거가 없었습니다.
+"여자친구랑 주말에 갈만한 데이트 코스"처럼 문장으로 물으면 체험을 추천하는 기능입니다. 리팩토링 전에는 체험 정보를 임베딩해 가까운 5개를 돌려주는 벡터 검색이 전부였고, 잘 되는지 확인한 근거가 없었습니다.
 
-### 측정부터
+<img width="100%" alt="기존 추천과 개선 후 추천 비교" src="docs/images/rag-before-after.png" />
+
+### 측정부터 했습니다
 
 고치기 전에 평가 도구를 먼저 만들었습니다 ([#21](https://github.com/eastminnn/InFrame-was/pull/21), [#23](https://github.com/eastminnn/InFrame-was/pull/23)).
 
-- **데이터:** 경산 호스트 29곳, 체험 72개 (합성)
-- **질문 30개:** 분야를 바로 말함, 분위기나 목적, 가격과 시간과 인원 조건, 고유한 단어, 맞는 체험 없음의 다섯 종류
-- **질문 작성자 분리:** 체험 데이터를 본 적 없는 별도 에이전트가 질문을 썼습니다. 데이터에 있는 단어를 그대로 쓰면 점수가 부풀기 때문입니다.
-- **지표:** Recall, Precision, Hit, MRR, nDCG(@5), 맞는 체험이 없는 질문의 오답 노출률, 응답 시간
-- **실행:** `./gradlew evalRun -Plabel=이름` 한 줄로 실제 추천 코드를 실행하고 리포트를 남깁니다. 평가 코드는 별도 소스셋이라 운영 jar에 들어가지 않습니다 ([#33](https://github.com/eastminnn/InFrame-was/pull/33)).
+| 항목 | 내용 |
+|---|---|
+| 데이터 | 경산 호스트 29곳, 체험 72개 (합성) |
+| 질문 | 30개. 분야를 바로 말함, 분위기나 목적, 가격과 시간과 인원 조건, 고유한 단어, 맞는 체험 없음 |
+| 정답 | 질문마다 꼭 나와야 하는 체험(2점)과 나와도 되는 체험(1점) |
+| 질문 작성 | 체험 데이터를 본 적 없는 별도 에이전트가 작성. 데이터의 단어를 그대로 쓰면 점수가 부풀기 때문 |
+| 지표 | nDCG, MRR, Hit, Recall, Precision (@5), 오답 노출률, 응답 시간 |
+| 실행 | `./gradlew evalRun -Plabel=이름`. 평가 코드는 별도 소스셋이라 운영 jar에 들어가지 않음 ([#33](https://github.com/eastminnn/InFrame-was/pull/33)) |
 
 ### 단계별 결과
 
-| 단계 | 바꾼 것 | nDCG@5 | Hit@5 | 오답 노출 | 평균 응답 | 기록 |
-|---|---|---|---|---|---|---|
-| 기준 | 벡터 검색 | 0.443 | 0.852 | 3/3 | 201ms | [01](docs/eval/01-baseline.md) |
-| 문서 형식 | 임베딩 글에서 호스트 정보, 항목 이름, 숫자를 빼고 체험 내용만 | 0.501 | 0.926 | 3/3 | 184ms | [02](docs/eval/02-document-format.md), [#27](https://github.com/eastminnn/InFrame-was/pull/27) |
-| 조건 필터 | 질문의 가격, 시간, 인원을 정규식으로 뽑아 메타데이터 필터로 | 0.591 | 0.926 | 3/3 | 181ms | [03](docs/eval/03-metadata-filter.md), [#29](https://github.com/eastminnn/InFrame-was/pull/29) |
-| 하이브리드 | Lucene BM25(Nori 형태소 분석) 키워드 검색 추가, 벡터와 RRF로 합침 | 0.669 | 0.963 | 3/3 | 180ms | [04](docs/eval/04-hybrid-search.md), [#35](https://github.com/eastminnn/InFrame-was/pull/35) |
-| 리랭크 | 후보 20개를 LLM이 관련도 0~2로 매겨 재정렬, 0은 제거 | 0.782 | 1.000 | **0/3** | 3,083ms | [05](docs/eval/05-rerank.md), [#37](https://github.com/eastminnn/InFrame-was/pull/37) |
-| 추천 이유 | 체험 정보만 근거로 이유 한 문장 생성, 별도 모델로 근거 검증 | 0.794 | 1.000 | 0/3 | 4,943ms | [06](docs/eval/06-reason.md), [#39](https://github.com/eastminnn/InFrame-was/pull/39) |
+<img width="100%" alt="단계별 검색 정확도와 응답 시간" src="docs/images/rag-progress.png" />
 
-### 최종 구조
+| 단계 | 바꾼 것 | nDCG@5 | 오답 노출 | 평균 응답 | 기록 |
+|---|---|---|---|---|---|
+| 기준 | 벡터 검색 | 0.443 | 3/3 | 0.2초 | [평가](docs/eval/01-baseline.md) |
+| 문서 형식 | 임베딩할 글을 체험 내용 중심으로 | 0.501 | 3/3 | 0.2초 | [평가](docs/eval/02-document-format.md), [#27](https://github.com/eastminnn/InFrame-was/pull/27) |
+| 조건 필터 | "2만원 이하" 같은 조건을 메타데이터 필터로 | 0.591 | 3/3 | 0.2초 | [평가](docs/eval/03-metadata-filter.md), [#29](https://github.com/eastminnn/InFrame-was/pull/29) |
+| 하이브리드 | Lucene 키워드 검색 추가, 벡터 검색과 RRF로 합침 | 0.669 | 3/3 | 0.2초 | [평가](docs/eval/04-hybrid-search.md), [#35](https://github.com/eastminnn/InFrame-was/pull/35) |
+| 리랭크 | 후보 20개를 LLM이 다시 평가, 관련 없으면 제거 | 0.782 | **0/3** | 3.1초 | [평가](docs/eval/05-rerank.md), [#37](https://github.com/eastminnn/InFrame-was/pull/37) |
+| 추천 이유 | 체험 정보만 근거로 이유 생성, 근거 검증 | 0.794 | 0/3 | 4.9초 | [평가](docs/eval/06-reason.md), [#39](https://github.com/eastminnn/InFrame-was/pull/39) |
+
+### 구조
 
 ```mermaid
 flowchart LR
     Q[질문] --> P[조건 추출<br>정규식]
     P --> V[벡터 검색<br>pgvector]
     P --> K[키워드 검색<br>Lucene + Nori]
-    V --> F[RRF로 합침<br>후보 20개]
+    V --> F[RRF<br>후보 20개]
     K --> F
-    F --> M[MySQL 조회]
-    M --> R[LLM 리랭크<br>관련 없는 후보 제거]
-    R --> G[LLM 추천 이유 생성]
-    G --> A[응답]
+    F --> R[LLM 리랭크]
+    R --> G[LLM 추천 이유]
 ```
 
-각 단계는 인터페이스로 나눠 설정(`app.recommend.*`)으로 바꿀 수 있고, 위 비교는 모두 같은 평가로 잰 것입니다.
+| 단계 | 코드 |
+|---|---|
+| 전체 흐름 | [`ExperienceRecommender`](src/main/java/com/InFrame/domains/experience/recommend/ExperienceRecommender.java) |
+| 조건 추출 | [`query/RuleQueryParser`](src/main/java/com/InFrame/domains/experience/recommend/query/RuleQueryParser.java) |
+| 검색 | [`retrieval/HybridExperienceRetriever`](src/main/java/com/InFrame/domains/experience/recommend/retrieval/HybridExperienceRetriever.java), [`index/ExperienceKeywordIndex`](src/main/java/com/InFrame/domains/experience/recommend/index/ExperienceKeywordIndex.java) |
+| 리랭크 | [`rerank/LlmReranker`](src/main/java/com/InFrame/domains/experience/recommend/rerank/LlmReranker.java) |
+| 추천 이유 | [`reason/LlmReasonGenerator`](src/main/java/com/InFrame/domains/experience/recommend/reason/LlmReasonGenerator.java) |
+| 평가 | [`src/eval`](src/eval/java/com/InFrame/eval) |
 
-### 판단과 근거
+단계마다 인터페이스로 나눠 설정(`app.recommend.*`)으로 방법을 바꿀 수 있고, 위 비교는 모두 같은 평가로 쟀습니다.
 
-- **문서 형식:** 항목 이름만 빼면 점수가 그대로였고(0.448), 호스트 정보를 빼야 올랐습니다. 가격과 인원을 글로 넣어도 조건 질문은 좋아지지 않아서 숫자는 필터로 옮겼습니다.
-- **조건 추출은 정규식:** LLM 추출과 정확도가 같거나 높았고(nDCG 0.591 vs 0.584), LLM은 응답이 8배 느렸습니다. LLM은 질문에 없는 인원 조건을 붙이기도 했습니다. 정규식은 평가 질문을 본 뒤에 만들어서 점수가 낙관적일 수 있다는 점은 문서에 남겼습니다.
-- **키워드 검색은 Lucene + Nori:** 먼저 PostgreSQL `pg_trgm`을 확인했는데, 한국어는 두 글자 단어가 많아 동점이 많고 조사가 붙으면 같은 단어로 보지 못했습니다.
-- **유사도 하한 대신 리랭크:** 맞는 체험이 없는 질문과 정답이 있는 질문의 유사도가 겹쳐서 하한을 정할 수 없었습니다. LLM이 질문과 후보를 함께 읽고 관련 없음을 판정하게 해서 오답 노출을 없앴습니다.
-- **리랭크 모델:** `gpt-4.1-mini`가 가장 정확했지만(0.833) 평균 5.5초, 최대 10.6초였습니다. `gpt-5.4-nano`(추론 끔)로 3.1초에 0.782를 택했습니다.
-- **근거 검증:** 생성 모델과 다른 모델이 판정하고, 추천 이유 90개를 사람이 모두 원문과 대조했습니다. 판정자와 사람의 일치는 96.7%였고, 판정자가 같은 주장을 질문에 따라 다르게 본 경우가 있어 근거 없음 판정은 사람이 확인합니다.
+### 고른 방법과 이유
+
+| 결정 | 비교한 것 | 고른 이유 |
+|---|---|---|
+| 숫자 조건은 필터로 | 가격, 인원을 임베딩 글에 넣기 | 글에 넣어도 조건 질문 점수가 오르지 않음 |
+| 조건 추출은 정규식 | LLM 추출 | 정확도가 같거나 높고(0.591, 0.584), LLM은 8배 느리며 질문에 없는 조건을 붙임 |
+| 키워드 검색은 Lucene + Nori | PostgreSQL `pg_trgm` | 한국어는 두 글자 단어가 많아 동점이 많고, 조사가 붙으면 다른 단어로 봄 |
+| 오답은 리랭크로 거름 | 유사도 하한 | 맞는 체험이 없는 질문과 정답이 있는 질문의 유사도가 겹쳐 하한을 정할 수 없음 |
+| 리랭크는 `gpt-5.4-nano` | `gpt-4.1-mini` | 정확도 0.782 대 0.833, 평균 응답 3.1초 대 5.5초(최대 10.6초) |
+| 근거 검증은 판정 모델 + 사람 | 판정 모델만 | 판정 모델이 같은 주장을 질문에 따라 다르게 판정함. 사람과 일치 96.7% |
 
 ### 운영을 위해 함께 고친 것
 
-- **다시 인덱싱 ([#31](https://github.com/eastminnn/InFrame-was/pull/31)):** 문서 형식에 버전을 두고, 서버가 뜰 때 버전이 다르거나 빠진 체험 문서만 다시 넣습니다. 등록 때 인덱싱이 실패한 체험도 이때 채워집니다.
-- **OpenAI 호출 시간 제한 ([#37](https://github.com/eastminnn/InFrame-was/pull/37)):** 평가 중 응답 없는 LLM 호출 하나에 프로세스가 멈췄고, 원인은 HTTP 호출에 시간 제한이 없던 것이었습니다. 연결 3초, 응답 20초, 재시도 2회로 제한했습니다.
-- **LLM 호출과 DB 트랜잭션 분리:** MySQL 조회만 트랜잭션 안에서 하고, LLM을 기다리는 동안 커넥션을 붙잡지 않게 했습니다.
-- **실패 시 대체 동작:** 리랭크가 실패하면 검색 순서로, 이유 생성이 실패하면 이유 없이 응답합니다.
+- **다시 인덱싱 ([#31](https://github.com/eastminnn/InFrame-was/pull/31)):** 문서 형식에 버전을 두고, 서버가 뜰 때 버전이 다르거나 빠진 체험 문서만 다시 넣습니다.
+- **OpenAI 호출 시간 제한 ([#37](https://github.com/eastminnn/InFrame-was/pull/37)):** 응답 없는 LLM 호출 하나에 평가가 멈췄고, 원인은 HTTP 호출에 시간 제한이 없던 것이었습니다. 연결 3초, 응답 20초, 재시도 2회로 제한했습니다.
+- **트랜잭션 분리:** MySQL 조회만 트랜잭션 안에서 하고, LLM을 기다리는 동안 DB 커넥션을 붙잡지 않습니다.
+- **실패 시 대체 동작:** 리랭크가 실패하면 검색 순서로, 추천 이유 생성이 실패하면 이유 없이 응답합니다.
 
 ### 한계
 
 - 추천 응답이 평균 약 5초입니다. 목록과 이유를 나눠 보내는 방식이 다음 과제입니다.
-- 평가는 질문 27개(정답 있음)와 합성 데이터 기준입니다. 넓은 질문은 정답 목록이 완전하지 않아 점수가 낮게 나옵니다.
-- 키워드 색인이 서버 메모리에 있어서, 서버가 여러 대가 되면 공용 검색 서버로 옮겨야 합니다.
+- 평가는 정답이 있는 질문 27개와 합성 데이터 기준입니다. 넓은 질문은 정답 목록이 완전하지 않아 점수가 낮게 나옵니다.
+- 키워드 색인이 서버 메모리에 있어서, 서버를 늘리면 공용 검색 서버로 옮겨야 합니다.
 
 ## 2. 동시성
 
-### 같은 시간대 중복 예약 ([#19](https://github.com/eastminnn/InFrame-was/pull/19))
+### 같은 시간대 중복 예약
 
-예약은 "이 시간대에 예약이 있나 조회 → 없으면 저장"이라, 동시에 들어온 요청이 모두 "없음"을 보고 저장했습니다.
+[#19](https://github.com/eastminnn/InFrame-was/pull/19). 예약은 "이 시간대에 예약이 있나 조회 → 없으면 저장"이라, 동시에 들어온 요청이 모두 "없음"을 보고 저장했습니다.
+
+| 수정 전: 10명 동시 예약 시 10건 모두 저장 | 수정 후: 1건 저장, 9건 409 |
+|---|---|
+| <img alt="수정 전 테스트 결과" src="docs/images/reservation-before.png" /> | <img alt="수정 후 테스트 결과" src="docs/images/reservation-after.png" /> |
 
 | 방법 | 결과 (10명 동시 예약 × 20회) |
 |---|---|
@@ -89,19 +112,24 @@ flowchart LR
 | 예약 범위 `SELECT ... FOR UPDATE` | 1건이지만 데드락 9건. 없는 행을 잠그면 갭 락끼리 충돌하지 않음 |
 | **체험 행 `SELECT ... FOR UPDATE` (적용)** | **1건, 나머지 409** |
 
+<img width="100%" alt="체험 행 락 대기 상태" src="docs/images/reservation-lock-wait.png" />
+
+- 체험 행 하나에만 레코드 락이 걸리고, 같은 체험의 다른 요청은 앞 요청이 커밋할 때까지 기다립니다.
 - 유니크 제약은 취소된 예약이 행으로 남아 같은 시간대를 다시 예약할 수 없어서, 낙관적 락은 비교할 버전이 없어서 고르지 않았습니다.
-- 락 대기 상한을 3초로 두고(기본 50초), 초과하면 500 대신 503으로 응답합니다.
+- 락 대기 상한을 3초로 두고(MySQL 기본 50초), 넘으면 500 대신 503으로 응답합니다.
 - k6로 100명이 같은 시간대에 동시 예약: 중복 9건 → 0건, p95 113ms → 335ms. 흩어진 부하(초당 100건)에서는 차이가 없었습니다.
 
-### 좋아요 동시 클릭 ([#11](https://github.com/eastminnn/InFrame-was/pull/11))
+### 좋아요 동시 클릭
 
-| 지표 (동시 요청 10건 × 20회) | 전 | 후 |
+[#11](https://github.com/eastminnn/InFrame-was/pull/11)
+
+| 지표 (동시 요청 10건 × 20회) | 수정 전 | 수정 후 |
 |---|---|---|
 | 저장된 좋아요 수 | 10 | 최대 1 |
-| 500 응답 | 9건 | 0 |
+| 500 응답 | 9건 | 0건 |
 
 - 유니크 제약을 걸고, 제약 위반은 "이미 좋아요"로 처리했습니다.
-- 그 뒤 데드락이 남았습니다. `SHOW ENGINE INNODB STATUS`로 보니 삭제 표시된 레코드에 두 INSERT가 S 락을 함께 잡고, 서로의 삽입 의도 락을 막고 있었습니다. MySQL 세션 3개로 재현했습니다.
+- 그 뒤 데드락이 남았습니다. `SHOW ENGINE INNODB STATUS`로 보니 삭제 표시된 레코드에 두 INSERT가 S 락을 함께 잡고 서로의 삽입 의도 락을 막고 있었고, MySQL 세션 3개로 재현했습니다.
 - 토글은 다시 실행해도 안전하므로 데드락이면 짧게 기다렸다가 최대 3회 재시도합니다.
 
 <!-- 블로그 링크 자리 -->
@@ -110,22 +138,38 @@ flowchart LR
 
 | 내용 | PR |
 |---|---|
-| 로컬 개발 환경(Docker Compose) 구성과 CI 정리 | [#3](https://github.com/eastminnn/InFrame-was/pull/3) |
-| 인증이 적용되지 않던 API와 JWT 예외로 인한 500 응답 수정 | [#5](https://github.com/eastminnn/InFrame-was/pull/5) |
 | 회원가입 시 권한 상승, OAuth 이메일 자동 연결, 토큰의 URL 노출 수정 | [#7](https://github.com/eastminnn/InFrame-was/pull/7) |
-| 호스트 중복 등록, 탈퇴 실패, NPE, 지난 시간 예약, 0명 예약 수정 | [#9](https://github.com/eastminnn/InFrame-was/pull/9) |
+| 인증이 적용되지 않던 API와 JWT 예외로 인한 500 응답 수정 | [#5](https://github.com/eastminnn/InFrame-was/pull/5) |
 | 잘못된 클라이언트 요청이 500으로 응답되던 문제 수정 | [#17](https://github.com/eastminnn/InFrame-was/pull/17) |
+| 호스트 중복 등록, 탈퇴 실패, NPE, 지난 시간 예약, 0명 예약 수정 | [#9](https://github.com/eastminnn/InFrame-was/pull/9) |
 | k6, Prometheus, Grafana 부하 테스트 환경 구성 | [#16](https://github.com/eastminnn/InFrame-was/pull/16) |
+| 로컬 개발 환경(Docker Compose) 구성과 CI 정리 | [#3](https://github.com/eastminnn/InFrame-was/pull/3) |
 
 ## 기술 스택
 
 | 구분 | 사용 |
 |---|---|
-| 언어, 프레임워크 | Java 17, Spring Boot 3.4, Spring Data JPA, Spring Security (JWT, OAuth2) |
-| 데이터베이스 | MySQL 8, PostgreSQL + pgvector |
-| AI 검색 | Spring AI 1.0 (OpenAI 임베딩, 채팅), Lucene 9 + Nori |
+| 백엔드 | Java 17, Spring Boot 3.4, Spring Data JPA, Spring Security (JWT, OAuth2) |
+| 데이터베이스 | MySQL 8, PostgreSQL 17 + pgvector |
+| AI 검색 | Spring AI 1.0 (OpenAI 임베딩과 채팅 모델), Lucene 9 + Nori |
 | 테스트, 측정 | JUnit 5, k6, Prometheus, Grafana |
 | 인프라 | Docker Compose, GitHub Actions, AWS EC2, S3 |
+
+## 프로젝트 구조
+
+```
+src/
+├── main/java/com/InFrame/
+│   ├── domains/            도메인별 controller, service, repository, entity
+│   │   └── experience/recommend/   AI 추천: query, retrieval, index, rerank, reason
+│   ├── security/           JWT, OAuth2
+│   └── common/             설정, 예외 처리
+├── eval/                   추천 평가 코드와 데이터 (운영 jar 제외)
+└── test/
+docs/eval/                  단계별 평가 기록
+loadtest/                   k6 부하 테스트
+monitoring/                 Prometheus, Grafana 설정
+```
 
 ## 실행
 
@@ -134,18 +178,14 @@ docker compose up -d                       # MySQL, pgvector, Prometheus, Grafan
 export OPENAI_API_KEY=...                  # AI 추천에 필요
 ./gradlew bootRun --args='--spring.profiles.active=local'   # http://localhost:8081
 ./gradlew test                             # 로컬 MySQL과 pgvector가 떠 있어야 함
-./gradlew evalRun -Plabel=baseline         # 추천 평가. 리포트는 build/eval/
+./gradlew evalRun -Plabel=baseline         # 추천 평가, 리포트는 build/eval/
 ```
 
-평가 방법과 단계별 기록은 [docs/eval](docs/eval/README.md)에 있습니다.
-
-## 원래 팀 프로젝트 소개
+## 서비스 소개
 
 <details>
-<summary>서비스 소개, 팀원, 화면, ERD, 아키텍처, 컨벤션 (팀 프로젝트 당시 README)</summary>
+<summary>서비스 소개, 팀원, 주요 화면, ERD, 아키텍처, 컨벤션</summary>
 
-### 이미 장소의 시대는 끝났다. 지금은 사람의 여행, in경산 📍 
-<img width="1513" height="853" alt="Image" src="https://github.com/user-attachments/assets/b766971e-0ec1-44c9-944a-1b5d1cd95463" />
 <img width="1510" height="846" alt="Image" src="https://github.com/user-attachments/assets/d6927b13-6641-4da0-b4c3-c5ca64d56dfe" />
 
 ### 📖 프로젝트 소개
