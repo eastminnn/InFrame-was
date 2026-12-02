@@ -18,8 +18,18 @@ public final class EvalReport {
      * @param ranked 검색 결과 체험 키(1위부터)
      * @param scores ranked 와 같은 순서의 검색 점수
      * @param parsed 질문에서 뽑은 검색어와 조건
+     * @param reasons ranked 와 같은 순서의 추천 이유와 근거 판정. 이유를 만들지 않으면 빈 목록
      */
-    public record QueryResult(EvalQuery query, List<String> ranked, List<Double> scores, long latencyMs, String parsed) {
+    public record QueryResult(EvalQuery query, List<String> ranked, List<Double> scores, long latencyMs, String parsed,
+                              List<ReasonCheck> reasons) {
+    }
+
+    /**
+     * @param reason      추천 이유. 만들지 못했으면 null
+     * @param faithful    근거 판정. 판정하지 못했으면 null
+     * @param unsupported 근거 없는 주장
+     */
+    public record ReasonCheck(String reason, Boolean faithful, List<String> unsupported) {
     }
 
     private static final Map<String, String> TYPE_NAMES = new LinkedHashMap<>();
@@ -80,6 +90,8 @@ public final class EvalReport {
                 .append(" | ").append(EvalMetrics.percentile(latencies, 95))
                 .append(" | ").append(latencies.stream().mapToLong(Long::longValue).max().orElse(0)).append(" |\n\n");
 
+        appendReasons(md, results, titles);
+
         md.append("## 질문별 결과\n\n괄호 안은 마지막 단계의 점수(리랭크하면 관련도 0~2, 아니면 검색 점수). [2], [1]은 정답 점수, 표시가 없으면 정답이 아님\n\n");
         md.append("| id | 종류 | 질문 | 추출한 검색어와 조건 | 상위 ").append(k).append("개 | Recall | RR | nDCG |\n|---|---|---|---|---|---|---|---|\n");
         for (QueryResult r : results) {
@@ -96,6 +108,51 @@ public final class EvalReport {
             }
         }
         return md.toString();
+    }
+
+    private static void appendReasons(StringBuilder md, List<QueryResult> results, Map<String, String> titles) {
+        long recommended = results.stream().mapToLong(r -> r.reasons().size()).sum();
+        List<ReasonCheck> generated = results.stream().flatMap(r -> r.reasons().stream())
+                .filter(c -> c.reason() != null).toList();
+        if (generated.isEmpty()) {
+            return;
+        }
+        List<ReasonCheck> judged = generated.stream().filter(c -> c.faithful() != null).toList();
+        long faithful = judged.stream().filter(ReasonCheck::faithful).count();
+
+        md.append("## 추천 이유 근거 검증\n\n");
+        md.append("- 생성: ").append(generated.size()).append("/").append(recommended).append(" (이유가 붙은 추천 수 / 전체 추천 수)\n");
+        md.append("- 근거 일치: ").append(faithful).append("/").append(judged.size())
+                .append(judged.isEmpty() ? "" : String.format(" (%.1f%%)", 100.0 * faithful / judged.size()))
+                .append(" (판정한 이유 중 근거 없는 주장이 없는 수)\n\n");
+
+        md.append("### 근거 없는 주장이 있는 이유\n\n| id | 질문 | 체험 | 추천 이유 | 근거 없는 주장 |\n|---|---|---|---|---|\n");
+        forEachReason(results, (r, key, c) -> {
+            if (Boolean.FALSE.equals(c.faithful())) {
+                md.append("| ").append(r.query().id()).append(" | ").append(r.query().query()).append(" | ")
+                        .append(key).append(" ").append(titles.getOrDefault(key, "")).append(" | ").append(c.reason())
+                        .append(" | ").append(String.join("<br>", c.unsupported())).append(" |\n");
+            }
+        });
+
+        md.append("\n### 추천 이유 전체\n\n| id | 체험 | 추천 이유 | 판정 |\n|---|---|---|---|\n");
+        forEachReason(results, (r, key, c) -> md.append("| ").append(r.query().id()).append(" | ")
+                .append(key).append(" ").append(titles.getOrDefault(key, "")).append(" | ")
+                .append(c.reason() == null ? "(없음)" : c.reason()).append(" | ")
+                .append(c.faithful() == null ? "-" : c.faithful() ? "근거 있음" : "근거 없음").append(" |\n"));
+        md.append("\n");
+    }
+
+    private interface ReasonVisitor {
+        void visit(QueryResult result, String key, ReasonCheck check);
+    }
+
+    private static void forEachReason(List<QueryResult> results, ReasonVisitor visitor) {
+        for (QueryResult r : results) {
+            for (int i = 0; i < r.reasons().size(); i++) {
+                visitor.visit(r, r.ranked().get(i), r.reasons().get(i));
+            }
+        }
     }
 
     private static String metricsRow(List<QueryResult> results, int k) {
