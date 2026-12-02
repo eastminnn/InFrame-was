@@ -120,6 +120,10 @@ app:
     rerank-reasoning-effort: none
     # 리랭크할 검색 후보 수. 많을수록 정답을 놓칠 가능성은 줄고 LLM 응답은 느려진다
     rerank-candidates: 20
+    # 추천 이유: none(만들지 않음), llm(최종 체험마다 한 문장 생성)
+    reason: llm
+    reason-model: gpt-5.4-nano
+    reason-reasoning-effort: none
     llm-model: gpt-4.1-mini
     # 서버 시작 시 형식이 바뀌었거나 빠진 체험 문서를 다시 인덱싱
     reindex-on-startup: true

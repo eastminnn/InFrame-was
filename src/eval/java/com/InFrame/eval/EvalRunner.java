@@ -3,7 +3,10 @@ package com.InFrame.eval;
 import com.InFrame.domains.experience.recommend.ExperienceRecommender;
 import com.InFrame.domains.experience.recommend.ExperienceRecommender.Recommendation;
 import com.InFrame.eval.EvalQuerySet.EvalQuery;
+import com.InFrame.eval.EvalFaithfulnessJudge.Item;
+import com.InFrame.eval.EvalFaithfulnessJudge.Verdict;
 import com.InFrame.eval.EvalReport.QueryResult;
+import com.InFrame.eval.EvalReport.ReasonCheck;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -47,6 +50,7 @@ public class EvalRunner implements ApplicationRunner {
 
     private final EvalCatalogLoader loader;
     private final ExperienceRecommender recommender;
+    private final EvalFaithfulnessJudge judge;
     private final ObjectMapper objectMapper;
     private final Environment environment;
     private final ConfigurableApplicationContext context;
@@ -76,7 +80,8 @@ public class EvalRunner implements ApplicationRunner {
                     .map(r -> keyById.getOrDefault(r.experience().experienceId(), "?" + r.experience().experienceId()))
                     .toList();
             List<Double> scores = recommended.stream().map(Recommendation::score).toList();
-            results.add(new QueryResult(query, ranked, scores, latencyMs, result.parsed().describe()));
+            results.add(new QueryResult(query, ranked, scores, latencyMs, result.parsed().describe(),
+                    checkReasons(query.query(), recommended)));
         }
 
         String description = "임베딩 " + environment.getProperty("spring.ai.openai.embedding.options.model", "?")
@@ -89,6 +94,28 @@ public class EvalRunner implements ApplicationRunner {
         log.info("[EVAL] 리포트 저장: {}", file.toAbsolutePath());
 
         System.exit(SpringApplication.exit(context, () -> 0));
+    }
+
+    // 응답 시간 측정이 끝난 뒤 별도 모델로 추천 이유의 근거를 판정한다
+    private List<ReasonCheck> checkReasons(String query, List<Recommendation> recommended) {
+        List<Item> items = recommended.stream()
+                .filter(r -> r.reason() != null)
+                .map(r -> new Item(r.experience().experienceId(), r.context(), r.reason()))
+                .toList();
+        Map<Long, Verdict> verdicts = Map.of();
+        if (!items.isEmpty()) {
+            try {
+                verdicts = judge.judge(query, items);
+            } catch (Exception e) {
+                log.warn("[EVAL] 근거 판정 실패: {}", e.getMessage());
+            }
+        }
+        List<ReasonCheck> checks = new ArrayList<>();
+        for (Recommendation r : recommended) {
+            Verdict v = r.reason() == null ? null : verdicts.get(r.experience().experienceId());
+            checks.add(new ReasonCheck(r.reason(), v == null ? null : v.faithful(), v == null ? List.of() : v.unsupported()));
+        }
+        return checks;
     }
 
     private EvalQuerySet readQueries() throws IOException {

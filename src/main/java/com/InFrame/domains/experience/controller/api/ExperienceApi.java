@@ -3,6 +3,7 @@ package com.InFrame.domains.experience.controller.api;
 import com.InFrame.domains.experience.reqdto.ExperienceRequestDto;
 import com.InFrame.domains.experience.resdto.ExperienceDetailResponseDto;
 import com.InFrame.domains.experience.resdto.ExperienceImagesResponseDto;
+import com.InFrame.domains.experience.resdto.ExperienceRecommendResponseDto;
 import com.InFrame.domains.experience.resdto.ExperienceResponseDto;
 import com.InFrame.domains.experience.resdto.ExperienceSummaryResponseDto;
 import com.InFrame.security.userdetails.UserDetailsImpl;
@@ -90,13 +91,14 @@ public interface ExperienceApi {
             @AuthenticationPrincipal UserDetailsImpl userDetails
     );
 
-    @Operation(summary = "AI 체험 추천", description = "검색 쿼리와 유사한 체험을 AI가 추천합니다.")
-    @ApiResponse(responseCode = "200", description = "추천 목록 조회 성공")
+    @Operation(summary = "AI 체험 추천", description = "검색어에 맞는 체험을 AI가 추천하고 추천 이유를 붙입니다. 맞는 체험이 없으면 빈 목록입니다.")
+    @ApiResponse(responseCode = "200", description = "추천 목록 조회 성공",
+            content = @Content(array = @ArraySchema(schema = @Schema(implementation = ExperienceRecommendResponseDto.class))))
     ResponseEntity<?> recommendExperiences(
             @Parameter(name = "query", in = ParameterIn.QUERY, required = true, description = "검색어 (예: 친구와 둘이 시험 끝나고 감성 있게 즐기기 좋은 체험)")
             @RequestParam("query") String query,
 
-            @Parameter(name = "topK", in = ParameterIn.QUERY, description = "받아올 추천 개수 (기본 5개)")
+            @Parameter(name = "topK", in = ParameterIn.QUERY, description = "받아올 추천 개수 (기본 5개, 최대 10개)")
             @RequestParam(value = "topK", defaultValue = "5") int topK
     );
 
