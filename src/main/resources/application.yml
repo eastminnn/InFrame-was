@@ -113,6 +113,13 @@ app:
     query-parser: rule
     # 검색 방식: vector(벡터), keyword(Lucene BM25), hybrid(둘을 RRF로 합침)
     retriever: hybrid
+    # 리랭크: none(검색 순서 그대로), llm(LLM이 후보 관련도를 매겨 재정렬, 관련 없는 후보 제거)
+    reranker: llm
+    rerank-model: gpt-5.4-nano
+    # 추론 모델의 추론 단계. none 이 가장 빠르다
+    rerank-reasoning-effort: none
+    # 리랭크할 검색 후보 수. 많을수록 정답을 놓칠 가능성은 줄고 LLM 응답은 느려진다
+    rerank-candidates: 20
     llm-model: gpt-4.1-mini
     # 서버 시작 시 형식이 바뀌었거나 빠진 체험 문서를 다시 인덱싱
     reindex-on-startup: true
