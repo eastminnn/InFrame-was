@@ -1,32 +1,44 @@
 package com.InFrame.domains.experience.recommend;
 
 import com.InFrame.domains.experience.entity.Experience;
+import com.InFrame.domains.experience.recommend.index.ExperienceIndexer;
 import com.InFrame.domains.experience.recommend.query.ParsedQuery;
 import com.InFrame.domains.experience.recommend.query.QueryParser;
+import com.InFrame.domains.experience.recommend.rerank.Candidate;
+import com.InFrame.domains.experience.recommend.rerank.Reranker;
 import com.InFrame.domains.experience.recommend.retrieval.ExperienceRetriever;
 import com.InFrame.domains.experience.recommend.retrieval.ExperienceRetriever.Retrieved;
 import com.InFrame.domains.experience.repository.ExperienceRepository;
 import com.InFrame.domains.experience.resdto.ExperienceResponseDto;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
-// AI 체험 추천: 조건 추출 → 검색 → MySQL 조회 → 검색 순서대로 응답
+// AI 체험 추천: 조건 추출 → 검색 → MySQL 조회 → 리랭크
 @Component
-@RequiredArgsConstructor
 public class ExperienceRecommender {
 
     private final QueryParser queryParser;
     private final ExperienceRetriever retriever;
+    private final Reranker reranker;
     private final ExperienceRepository experienceRepository;
+    private final TransactionTemplate readOnlyTransaction;
 
-    /** @param score 검색 단계의 점수 (평가 리포트용) */
+    public ExperienceRecommender(QueryParser queryParser, ExperienceRetriever retriever, Reranker reranker,
+                                 ExperienceRepository experienceRepository, PlatformTransactionManager transactionManager) {
+        this.queryParser = queryParser;
+        this.retriever = retriever;
+        this.reranker = reranker;
+        this.experienceRepository = experienceRepository;
+        this.readOnlyTransaction = new TransactionTemplate(transactionManager);
+        this.readOnlyTransaction.setReadOnly(true);
+    }
+
+    /** @param score 마지막 단계의 점수 (평가 리포트용). 리랭크를 하면 관련도, 아니면 검색 점수 */
     public record Recommendation(ExperienceResponseDto experience, double score) {
     }
 
@@ -36,38 +48,54 @@ public class ExperienceRecommender {
 
     // 평가 리포트에 기록할 검색 방식 이름
     public String retrieverName() {
-        return retriever.getClass().getSimpleName() + ", 조건 추출 " + queryParser.getClass().getSimpleName();
+        return retriever.getClass().getSimpleName() + ", 조건 추출 " + queryParser.getClass().getSimpleName()
+                + ", 리랭크 " + reranker.getClass().getSimpleName();
     }
 
-    @Transactional(readOnly = true)
     public List<Recommendation> recommend(String query, int topK) {
         return recommendWithDetail(query, topK).recommendations();
     }
 
-    @Transactional(readOnly = true)
     public Result recommendWithDetail(String query, int topK) {
         // 1. 질문에서 검색어와 조건 나누기
         ParsedQuery parsed = queryParser.parse(query);
 
-        // 2. 검색
-        List<Retrieved> retrieved = retriever.retrieve(parsed, topK);
+        // 2. 검색. 리랭크를 하면 후보를 더 많이 받는다
+        List<Retrieved> retrieved = retriever.retrieve(parsed, reranker.candidateCount(topK));
         if (retrieved.isEmpty()) {
             return new Result(parsed, List.of());
         }
 
-        // 3. MySQL에서 ID 목록으로 체험 정보 일괄 조회
-        List<Long> ids = retrieved.stream().map(Retrieved::experienceId).distinct().toList();
-        Map<Long, Experience> experiences = experienceRepository.findAllByIdWithHost(ids).stream()
-                .collect(Collectors.toMap(Experience::getId, Function.identity()));
+        // 3. MySQL 조회와 응답 변환만 트랜잭션 안에서 한다. LLM 호출 동안 DB 커넥션을 붙잡지 않기 위함
+        Map<Long, Loaded> loaded = readOnlyTransaction.execute(status -> load(retrieved));
+        List<Candidate> candidates = retrieved.stream()
+                .filter(r -> loaded.containsKey(r.experienceId()))
+                .map(r -> new Candidate(r.experienceId(), loaded.get(r.experienceId()).rerankContent(), r.score()))
+                .toList();
 
-        // 4. 검색 순서를 유지. MySQL에 없는 체험(삭제 등)은 뺀다
-        List<Recommendation> recommendations = retrieved.stream()
-                .map(r -> {
-                    Experience e = experiences.get(r.experienceId());
-                    return e == null ? null : new Recommendation(ExperienceResponseDto.from(e, e.getHost()), r.score());
-                })
-                .filter(Objects::nonNull)
+        // 4. 리랭크: 질문 원문으로 후보를 다시 평가해 순서를 정하고 관련 없는 후보를 뺀다
+        List<Recommendation> recommendations = reranker.rerank(query, candidates, topK).stream()
+                .map(r -> new Recommendation(loaded.get(r.experienceId()).dto(), r.score()))
                 .toList();
         return new Result(parsed, recommendations);
+    }
+
+    private record Loaded(ExperienceResponseDto dto, String rerankContent) {
+    }
+
+    // ID 목록으로 체험 정보 일괄 조회. MySQL에 없는 체험(삭제 등)은 빠진다
+    private Map<Long, Loaded> load(List<Retrieved> retrieved) {
+        List<Long> ids = retrieved.stream().map(Retrieved::experienceId).distinct().toList();
+        Map<Long, Loaded> loaded = new HashMap<>();
+        for (Experience e : experienceRepository.findAllByIdWithHost(ids)) {
+            loaded.put(e.getId(), new Loaded(ExperienceResponseDto.from(e, e.getHost()), rerankContent(e)));
+        }
+        return loaded;
+    }
+
+    // 리랭커가 읽을 설명: 검색 문서 내용에 가격, 시간, 인원을 붙인다
+    private static String rerankContent(Experience e) {
+        return ExperienceIndexer.content(e)
+                + "가격 " + e.getPrice() + "원, " + e.getDurationInHours() + "시간, 최대 " + e.getMaxCapacityPerSlot() + "명\n";
     }
 }

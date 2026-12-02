@@ -17,8 +17,21 @@ spring:
       hibernate:
         dialect: org.hibernate.dialect.MySQLDialect
 
+  # ========= 외부 HTTP 호출 (OpenAI 포함) =========
+  # 시간 제한이 없으면 응답이 오지 않는 호출이 요청 스레드를 계속 붙잡는다
+  http:
+    client:
+      connect-timeout: 3s
+      read-timeout: 20s
+
   # ========= Spring AI(OpenAI) =========
   ai:
+    # 429, 5xx 재시도. 기본값(10번, 최대 3분 간격)은 사용자 요청을 너무 오래 붙잡아서 줄인다
+    retry:
+      max-attempts: 2
+      backoff:
+        initial-interval: 500ms
+        max-interval: 2s
     openai:
       api-key: ${OPENAI_API_KEY}
       embedding:
@@ -100,6 +113,13 @@ app:
     query-parser: rule
     # 검색 방식: vector(벡터), keyword(Lucene BM25), hybrid(둘을 RRF로 합침)
     retriever: hybrid
+    # 리랭크: none(검색 순서 그대로), llm(LLM이 후보 관련도를 매겨 재정렬, 관련 없는 후보 제거)
+    reranker: llm
+    rerank-model: gpt-5.4-nano
+    # 추론 모델의 추론 단계. none 이 가장 빠르다
+    rerank-reasoning-effort: none
+    # 리랭크할 검색 후보 수. 많을수록 정답을 놓칠 가능성은 줄고 LLM 응답은 느려진다
+    rerank-candidates: 20
     llm-model: gpt-4.1-mini
     # 서버 시작 시 형식이 바뀌었거나 빠진 체험 문서를 다시 인덱싱
     reindex-on-startup: true

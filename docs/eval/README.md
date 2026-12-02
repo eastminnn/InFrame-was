@@ -33,3 +33,4 @@ docker compose up -d mysql pgvector
 | [02-document-format.md](02-document-format.md) | 임베딩 문서를 체험 내용 중심으로 변경 | 0.501 |
 | [03-metadata-filter.md](03-metadata-filter.md) | 가격, 시간, 인원 조건을 메타데이터 필터로 적용 | 0.591 |
 | [04-hybrid-search.md](04-hybrid-search.md) | Lucene 키워드 검색 추가, 벡터 검색과 RRF로 합침 | 0.669 |
+| [05-rerank.md](05-rerank.md) | LLM 리랭킹, 관련 없는 결과 제거 (오답 노출 3/3 → 0/3) | 0.782 |

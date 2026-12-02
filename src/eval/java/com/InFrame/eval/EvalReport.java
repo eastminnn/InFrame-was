@@ -80,7 +80,7 @@ public final class EvalReport {
                 .append(" | ").append(EvalMetrics.percentile(latencies, 95))
                 .append(" | ").append(latencies.stream().mapToLong(Long::longValue).max().orElse(0)).append(" |\n\n");
 
-        md.append("## 질문별 결과\n\n괄호 안은 검색 점수(벡터 검색은 코사인 유사도). [2], [1]은 정답 점수, 표시가 없으면 정답이 아님\n\n");
+        md.append("## 질문별 결과\n\n괄호 안은 마지막 단계의 점수(리랭크하면 관련도 0~2, 아니면 검색 점수). [2], [1]은 정답 점수, 표시가 없으면 정답이 아님\n\n");
         md.append("| id | 종류 | 질문 | 추출한 검색어와 조건 | 상위 ").append(k).append("개 | Recall | RR | nDCG |\n|---|---|---|---|---|---|---|---|\n");
         for (QueryResult r : results) {
             EvalQuery q = r.query();
