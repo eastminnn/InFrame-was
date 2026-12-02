@@ -50,6 +50,8 @@ flowchart LR
 
 <img width="100%" alt="기존 추천과 개선 후 추천 비교" src="docs/images/rag-before-after.png" />
 
+평가 질문 30개 중 두 개의 실제 결과입니다. 전체 결과는 아래 [단계별 결과](#단계별-결과)에 있습니다.
+
 ### 측정부터 했습니다
 
 고치기 전에 평가 도구를 먼저 만들었습니다 ([#21](https://github.com/eastminnn/InFrame-was/pull/21), [#23](https://github.com/eastminnn/InFrame-was/pull/23)).
@@ -104,6 +106,7 @@ flowchart LR
 
 | 결정 | 비교한 것 | 고른 이유 |
 |---|---|---|
+| 검색 뒤에 LLM 리랭크와 생성을 붙임 | 키워드 검색만 (Lucene BM25) | 키워드만 쓰면 nDCG 0.612, 분위기나 목적 질문 0.422, 오답 노출 3/3. 최종은 0.794, 0.663, 0/3 |
 | 숫자 조건은 필터로 | 가격, 인원을 임베딩 글에 넣기 | 글에 넣어도 조건 질문 점수가 오르지 않음 |
 | 조건 추출은 정규식 | LLM 추출 | 정확도가 같거나 높고(0.591, 0.584), LLM은 8배 느리며 질문에 없는 조건을 붙임 |
 | 키워드 검색은 Lucene + Nori | PostgreSQL `pg_trgm` | 한국어는 두 글자 단어가 많아 동점이 많고, 조사가 붙으면 다른 단어로 봄 |
@@ -173,6 +176,14 @@ flowchart LR
 | 호스트 중복 등록, 탈퇴 실패, NPE, 지난 시간 예약, 0명 예약 수정 | [#9](https://github.com/eastminnn/InFrame-was/pull/9) |
 | k6, Prometheus, Grafana 부하 테스트 환경 구성 | [#16](https://github.com/eastminnn/InFrame-was/pull/16) |
 | 로컬 개발 환경(Docker Compose) 구성과 CI 정리 | [#3](https://github.com/eastminnn/InFrame-was/pull/3) |
+
+## 테스트
+
+- 테스트 150개를 PR마다 GitHub Actions에서 실행합니다.
+- **동시성:** 스레드 10개를 `CountDownLatch`로 동시에 출발시키고 `@RepeatedTest(20)`으로 반복합니다. 수정 전 코드에서 20번 모두 실패하는 것을 먼저 확인한 뒤 고쳤습니다 ([`ReservationConcurrencyTest`](src/test/java/com/InFrame/domains/reservation/ReservationConcurrencyTest.java), [`LikeConcurrencyTest`](src/test/java/com/InFrame/domains/like/LikeConcurrencyTest.java)).
+- **락 대기:** 다른 트랜잭션이 체험 행 락을 쥔 상태에서 예약하면 3초 안팎에 503이 오는지 확인합니다 ([`ReservationLockTimeoutTest`](src/test/java/com/InFrame/domains/reservation/ReservationLockTimeoutTest.java)).
+- **LLM 단계:** 모델 응답과 호출 실패를 흉내 내서, 응답 정리와 실패 시 대체 동작을 확인합니다.
+- **검색 품질:** 단위 테스트가 아니라 평가(`./gradlew evalRun`)로 잽니다.
 
 ## 기술 스택
 
