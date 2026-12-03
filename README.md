@@ -48,6 +48,8 @@ flowchart LR
 
 "여자친구랑 주말에 갈만한 데이트 코스"처럼 문장으로 물으면 체험을 추천하는 기능입니다. 리팩토링 전에는 체험 정보를 임베딩해 가까운 5개를 돌려주는 벡터 검색이 전부였고, 잘 되는지 확인한 근거가 없었습니다.
 
+> 과정을 코드와 함께 자세히 쓴 글: [벡터 검색에서 LLM 리랭크까지](https://velog.io/@eastminn/project-6)
+
 <img width="100%" alt="기존 추천과 개선 후 추천 비교" src="docs/images/rag-before-after.png" />
 
 평가 질문 30개 중 두 개의 실제 결과입니다. 전체 결과는 아래 [단계별 결과](#단계별-결과)에 있습니다.
@@ -131,7 +133,7 @@ flowchart LR
 
 ### 같은 시간대 중복 예약
 
-[#19](https://github.com/eastminnn/InFrame-was/pull/19). 예약은 "이 시간대에 예약이 있나 조회 → 없으면 저장"이라, 동시에 들어온 요청이 모두 "없음"을 보고 저장했습니다.
+[#19](https://github.com/eastminnn/InFrame-was/pull/19), [블로그 글](https://velog.io/@eastminn/project-5). 예약은 "이 시간대에 예약이 있나 조회 → 없으면 저장"이라, 동시에 들어온 요청이 모두 "없음"을 보고 저장했습니다.
 
 | 수정 전: 10명 동시 예약 시 10건 모두 저장 | 수정 후: 1건 저장, 9건 409 |
 |---|---|
@@ -153,7 +155,7 @@ flowchart LR
 
 ### 좋아요 동시 클릭
 
-[#11](https://github.com/eastminnn/InFrame-was/pull/11)
+[#11](https://github.com/eastminnn/InFrame-was/pull/11), [블로그 글](https://velog.io/@eastminn/db-1)
 
 | 지표 (동시 요청 10건 × 20회) | 수정 전 | 수정 후 |
 |---|---|---|
@@ -163,8 +165,6 @@ flowchart LR
 - 유니크 제약을 걸고, 제약 위반은 "이미 좋아요"로 처리했습니다.
 - 그 뒤 데드락이 남았습니다. `SHOW ENGINE INNODB STATUS`로 보니 삭제 표시된 레코드에 두 INSERT가 S 락을 함께 잡고 서로의 삽입 의도 락을 막고 있었고, MySQL 세션 3개로 재현했습니다.
 - 토글은 다시 실행해도 안전하므로 데드락이면 짧게 기다렸다가 최대 3회 재시도합니다.
-
-<!-- 블로그 링크 자리 -->
 
 ## 3. 그 밖의 수정
 
