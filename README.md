@@ -133,7 +133,7 @@ flowchart LR
 
 ### 같은 시간대 중복 예약
 
-[#19](https://github.com/eastminnn/InFrame-was/pull/19). 예약은 "이 시간대에 예약이 있나 조회 → 없으면 저장"이라, 동시에 들어온 요청이 모두 "없음"을 보고 저장했습니다.
+[#19](https://github.com/eastminnn/InFrame-was/pull/19), [블로그 글](https://velog.io/@eastminn/project-5). 예약은 "이 시간대에 예약이 있나 조회 → 없으면 저장"이라, 동시에 들어온 요청이 모두 "없음"을 보고 저장했습니다.
 
 | 수정 전: 10명 동시 예약 시 10건 모두 저장 | 수정 후: 1건 저장, 9건 409 |
 |---|---|
@@ -155,7 +155,7 @@ flowchart LR
 
 ### 좋아요 동시 클릭
 
-[#11](https://github.com/eastminnn/InFrame-was/pull/11)
+[#11](https://github.com/eastminnn/InFrame-was/pull/11), [블로그 글](https://velog.io/@eastminn/db-1)
 
 | 지표 (동시 요청 10건 × 20회) | 수정 전 | 수정 후 |
 |---|---|---|
@@ -165,8 +165,6 @@ flowchart LR
 - 유니크 제약을 걸고, 제약 위반은 "이미 좋아요"로 처리했습니다.
 - 그 뒤 데드락이 남았습니다. `SHOW ENGINE INNODB STATUS`로 보니 삭제 표시된 레코드에 두 INSERT가 S 락을 함께 잡고 서로의 삽입 의도 락을 막고 있었고, MySQL 세션 3개로 재현했습니다.
 - 토글은 다시 실행해도 안전하므로 데드락이면 짧게 기다렸다가 최대 3회 재시도합니다.
-
-<!-- 블로그 링크 자리 -->
 
 ## 3. 그 밖의 수정
 
